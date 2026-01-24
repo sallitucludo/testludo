@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Benchmark Association</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', -apple-system, sans-serif; }
+    input, select, button { font-family: inherit; }
+    input:focus, select:focus { outline: 2px solid #00d9ff; }
+    option { background: #1a1a2e; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+const { useState, useEffect } = React;
+
+const CATEGORIES = ['Aide internationale', 'Catholique', 'Médical', 'Enfance', 'Social', 'Protection animale'];
+
+const INITIAL_ASSOCIATIONS = [
+  { id: 1, userId: 1, nom: 'CCFD-Terre Solidaire', categorie: 'Aide internationale', typeCollecte: 'fin_annee', collecte2024: 1534669, dons2024: 7600, collecte2025: 1589091, dons2025: 8073 },
+  { id: 2, userId: 1, nom: 'CFRT', categorie: 'Catholique', typeCollecte: 'fin_annee', collecte2024: 895711, dons2024: 8453, collecte2025: 953338, dons2025: 8585 },
+  { id: 3, userId: 1, nom: 'SNSM', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 3664329, dons2024: 26760, collecte2025: 4144797, dons2025: 29966 },
+  { id: 4, userId: 1, nom: 'FAE', categorie: 'Enfance', typeCollecte: 'fin_annee', collecte2024: 493540, dons2024: 3260, collecte2025: 660057, dons2025: 3949 },
+  { id: 5, userId: 1, nom: 'La CDE', categorie: 'Enfance', typeCollecte: 'fin_annee', collecte2024: 778721, dons2024: 6570, collecte2025: 848070, dons2025: 6712 },
+  { id: 6, userId: 1, nom: 'ICM', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 1623665, dons2024: 10465, collecte2025: 1911369, dons2025: 12996 },
+  { id: 7, userId: 1, nom: 'Fondation HCL', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 148663, dons2024: 933, collecte2025: 133555, dons2025: 937 },
+  { id: 8, userId: 1, nom: 'AP-HP', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 434552, dons2024: 2089, collecte2025: 533389, dons2025: 2554 },
+  { id: 9, userId: 1, nom: 'FRM', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 3123446, dons2024: 23691, collecte2025: 3838846, dons2025: 29705 },
+  { id: 10, userId: 1, nom: 'FPARKINSON', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 335707, dons2024: 2097, collecte2025: 400035, dons2025: 2491 },
+  { id: 11, userId: 1, nom: 'IPL', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 371897, dons2024: 2760, collecte2025: 407676, dons2025: 3000 },
+  { id: 12, userId: 1, nom: 'Sidaction', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 1057080, dons2024: 10106, collecte2025: 1221651, dons2025: 11835 },
+  { id: 13, userId: 1, nom: 'OMF', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 1053265, dons2024: 5697, collecte2025: 1113895, dons2025: 5767 },
+  { id: 14, userId: 1, nom: 'Cimade', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 873456, dons2024: 4825, collecte2025: 1020613, dons2025: 5586 },
+  { id: 15, userId: 1, nom: 'AVH', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 295521, dons2024: 2594, collecte2025: 314202, dons2025: 2853 },
+  { id: 16, userId: 1, nom: "L'Îlot", categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 159504, dons2024: 1028, collecte2025: 189321, dons2025: 1152 },
+  { id: 17, userId: 1, nom: 'FFBA', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 1634109, dons2024: 9232, collecte2025: 2002925, dons2025: 11284 },
+  { id: 18, userId: 1, nom: 'Agir pour le Coeur des Femmes', categorie: 'Médical', typeCollecte: 'fin_annee', collecte2024: 46882, dons2024: 319, collecte2025: 92311, dons2025: 631 },
+];
+
+const formatMontant = (montant) => {
+  if (montant >= 1000000) return (Math.floor(montant / 10000) / 100).toFixed(2) + ' M€';
+  if (montant >= 1000) return Math.floor(montant / 1000).toLocaleString('fr-FR') + ' K€';
+  return montant.toLocaleString('fr-FR') + ' €';
+};
+const formatNumber = (num) => new Intl.NumberFormat('fr-FR').format(num);
+const calcEvolution = (ancien, nouveau) => { if (ancien === 0) return 0; return ((nouveau - ancien) / ancien * 100).toFixed(1); };
+
+function App() {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [associations, setAssociations] = useState(() => {
+    const saved = localStorage.getItem('benchmark_associations');
+    return saved ? JSON.parse(saved) : INITIAL_ASSOCIATIONS;
+  });
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [editingAssoc, setEditingAssoc] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [filterCategorie, setFilterCategorie] = useState('all');
+  const [deleteId, setDeleteId] = useState(null);
+  const [graphFilterType, setGraphFilterType] = useState('fin_annee');
+  const [graphFilterMontant, setGraphFilterMontant] = useState('all');
+  const [formNom, setFormNom] = useState('');
+  const [formCategorie, setFormCategorie] = useState(CATEGORIES[0]);
+  const [formTypeCollecte, setFormTypeCollecte] = useState('');
+  const [formCollecte2024, setFormCollecte2024] = useState('');
+  const [formDons2024, setFormDons2024] = useState('');
+  const [formCollecte2025, setFormCollecte2025] = useState('');
+  const [formDons2025, setFormDons2025] = useState('');
+
+  useEffect(() => {
+    localStorage.setItem('benchmark_associations', JSON.stringify(associations));
+  }, [associations]);
+
+  const resetData = () => {
+    if (confirm('Réinitialiser toutes les données ? Vous retrouverez les 18 associations de base.')) {
+      localStorage.removeItem('benchmark_associations');
+      setAssociations(INITIAL_ASSOCIATIONS);
+    }
+  };
+
+  const handleLogin = () => {
+    if (email === 'admin@collecte.fr' && password === 'admin') { setCurrentUser({ id: 1, role: 'admin', name: 'Marie Admin' }); setLoginError(''); }
+    else if (email === 'user@collecte.fr' && password === 'user') { setCurrentUser({ id: 2, role: 'user', name: 'Jean Utilisateur' }); setLoginError(''); }
+    else { setLoginError('Identifiants incorrects'); }
+  };
+  const handleLogout = () => { setCurrentUser(null); setEmail(''); setPassword(''); };
+  const openNewForm = () => { setEditingAssoc(null); setFormNom(''); setFormCategorie(CATEGORIES[0]); setFormTypeCollecte(''); setFormCollecte2024(''); setFormDons2024(''); setFormCollecte2025(''); setFormDons2025(''); setShowForm(true); };
+  const openEditForm = (assoc) => { setEditingAssoc(assoc); setFormNom(assoc.nom); setFormCategorie(assoc.categorie); setFormTypeCollecte(assoc.typeCollecte || 'fin_annee'); setFormCollecte2024(assoc.collecte2024); setFormDons2024(assoc.dons2024); setFormCollecte2025(assoc.collecte2025); setFormDons2025(assoc.dons2025); setShowForm(true); };
+  const handleSave = () => {
+    if (!formNom || !formCollecte2024 || !formDons2024) return;
+    const newAssoc = { id: editingAssoc ? editingAssoc.id : Date.now(), userId: editingAssoc ? editingAssoc.userId : currentUser.id, nom: formNom, categorie: formCategorie, typeCollecte: formTypeCollecte, collecte2024: parseInt(formCollecte2024) || 0, dons2024: parseInt(formDons2024) || 0, collecte2025: parseInt(formCollecte2025) || 0, dons2025: parseInt(formDons2025) || 0 };
+    if (editingAssoc) { setAssociations(associations.map(a => a.id === editingAssoc.id ? newAssoc : a)); } else { setAssociations([...associations, newAssoc]); }
+    setShowForm(false); setEditingAssoc(null);
+  };
+  const confirmDelete = (id) => { setAssociations(associations.filter(a => a.id !== id)); setDeleteId(null); };
+
+  // LOGIN PAGE
+  if (!currentUser) {
+    return (
+      <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '24px', padding: '48px', width: '100%', maxWidth: '420px', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+            <div style={{ width: '64px', height: '64px', background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', borderRadius: '16px', margin: '0 auto 20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px' }}>📊</div>
+            <h1 style={{ color: '#fff', fontSize: '28px', fontWeight: '600', margin: '0 0 8px' }}>Benchmark Association</h1>
+            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '15px', margin: 0 }}>Plateforme de suivi des collectes</p>
+          </div>
+          <div style={{ marginBottom: '20px' }}>
+            <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px' }}>EMAIL</label>
+            <input type="text" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff', fontSize: '15px' }} />
+          </div>
+          <div style={{ marginBottom: '28px' }}>
+            <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px' }}>MOT DE PASSE</label>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff', fontSize: '15px' }} />
+          </div>
+          {loginError && <div style={{ background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.3)', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', color: '#ff5252', fontSize: '14px' }}>{loginError}</div>}
+          <button onClick={handleLogin} style={{ width: '100%', padding: '16px', background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '12px', color: '#fff', fontSize: '16px', fontWeight: '600', cursor: 'pointer' }}>Se connecter</button>
+          <div style={{ marginTop: '32px', padding: '20px', background: 'rgba(0,217,255,0.05)', borderRadius: '12px', border: '1px solid rgba(0,217,255,0.1)' }}>
+            <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', margin: '0 0 12px' }}>🔑 Comptes de démo :</p>
+            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 6px' }}><strong style={{ color: '#00d9ff' }}>Admin :</strong> admin@collecte.fr / admin</p>
+            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}><strong style={{ color: '#00d9ff' }}>User :</strong> user@collecte.fr / user</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isAdmin = currentUser.role === 'admin';
+  const myAssociations = isAdmin ? associations : associations.filter(a => a.userId === currentUser.id);
+  const filteredAssociations = myAssociations.filter(a => filterCategorie === 'all' || a.categorie === filterCategorie);
+  const totalCollecte2024 = filteredAssociations.reduce((sum, a) => sum + a.collecte2024, 0);
+  const totalCollecte2025 = filteredAssociations.reduce((sum, a) => sum + a.collecte2025, 0);
+  const totalDons2024 = filteredAssociations.reduce((sum, a) => sum + a.dons2024, 0);
+  const totalDons2025 = filteredAssociations.reduce((sum, a) => sum + a.dons2025, 0);
+  const grosClients = associations.filter(a => a.collecte2024 >= 3000000 || a.collecte2025 >= 3000000);
+  const inputStyle = { width: '100%', padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', boxSizing: 'border-box' };
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#0d1117', color: '#fff' }}>
+      {deleteId && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: '#1a1a2e', borderRadius: '16px', padding: '32px', maxWidth: '400px', textAlign: 'center' }}>
+            <p style={{ fontSize: '18px', marginBottom: '24px' }}>Supprimer cette association ?</p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+              <button onClick={() => setDeleteId(null)} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Annuler</button>
+              <button onClick={() => confirmDelete(deleteId)} style={{ padding: '12px 24px', background: '#ff5252', border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Supprimer</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <header style={{ background: 'rgba(22,27,34,0.8)', borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '16px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><span style={{ fontSize: '24px' }}>📊</span><span style={{ fontSize: '20px', fontWeight: '600', color: '#00d9ff' }}>Benchmark Association</span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+          <span style={{ background: isAdmin ? 'rgba(255,193,7,0.15)' : 'rgba(0,217,255,0.15)', color: isAdmin ? '#ffc107' : '#00d9ff', padding: '6px 14px', borderRadius: '20px', fontSize: '13px' }}>{isAdmin ? '👑 Admin' : '👤 Utilisateur'}</span>
+          <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px' }}>{currentUser.name}</span>
+          <button onClick={handleLogout} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '8px 16px', color: 'rgba(255,255,255,0.7)', fontSize: '13px', cursor: 'pointer' }}>Déconnexion</button>
+        </div>
+      </header>
+
+      <div style={{ display: 'flex' }}>
+        <nav style={{ width: '240px', background: 'rgba(22,27,34,0.5)', borderRight: '1px solid rgba(255,255,255,0.06)', padding: '24px 16px', minHeight: 'calc(100vh - 73px)' }}>
+          {[{ id: 'dashboard', label: 'Tableau de bord', icon: '📊' }, { id: 'associations', label: 'Associations', icon: '🏢' }, { id: 'graphiques', label: 'Graphiques', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }].map(item => (
+            <button key={item.id} onClick={() => { setActiveTab(item.id); if (item.id === 'associations') setFilterCategorie('all'); }} style={{ width: '100%', padding: '12px 16px', background: activeTab === item.id ? 'rgba(0,217,255,0.1)' : 'transparent', border: 'none', borderRadius: '10px', color: activeTab === item.id ? '#00d9ff' : 'rgba(255,255,255,0.6)', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px', textAlign: 'left' }}><span>{item.icon}</span>{item.label}</button>
+          ))}
+          <button onClick={resetData} style={{ width: '100%', padding: '12px 16px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '10px', color: '#ff5252', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginTop: '24px', textAlign: 'left' }}><span>🔄</span>Réinitialiser</button>
+        </nav>
+
+        <main style={{ flex: 1, padding: '32px', maxWidth: '1200px' }}>
+          <div style={{ display: 'flex', gap: '16px', marginBottom: '28px' }}>
+            <select value={filterCategorie} onChange={(e) => setFilterCategorie(e.target.value)} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>
+              <option value="all">Toutes catégories</option>
+              {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+            </select>
+          </div>
+
+          {activeTab === 'dashboard' && (
+            <>
+              <h2 style={{ fontSize: '24px', marginBottom: '24px' }}>Vue d'ensemble</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '36px' }}>
+                {[{ label: 'Total collecté 2024', value: formatMontant(totalCollecte2024), color: '#00d9ff' }, { label: 'Total collecté 2025', value: formatMontant(totalCollecte2025), color: '#4caf50' }, { label: 'Évolution', value: calcEvolution(totalCollecte2024, totalCollecte2025) + '%', color: totalCollecte2025 > totalCollecte2024 ? '#4caf50' : '#ff5252' }, { label: 'Associations', value: filteredAssociations.length, color: '#ffc107' }].map((kpi, i) => (
+                  <div key={i} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', margin: '0 0 8px', textTransform: 'uppercase' }}>{kpi.label}</p>
+                    <p style={{ color: kpi.color, fontSize: '32px', fontWeight: '700', margin: 0 }}>{kpi.value}</p>
+                  </div>
+                ))}
+              </div>
+              {isAdmin && grosClients.length > 0 && (
+                <div style={{ background: 'linear-gradient(135deg, rgba(255,193,7,0.1) 0%, rgba(255,152,0,0.05) 100%)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,193,7,0.2)' }}>
+                  <h3 style={{ fontSize: '16px', marginBottom: '16px', color: '#ffc107' }}>👑 Gros clients (+3 M€)</h3>
+                  <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px', margin: '0 0 8px' }}>{grosClients.length} associations • Total : {formatMontant(grosClients.reduce((s, a) => s + a.collecte2025, 0))}</p>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>{grosClients.map(a => <span key={a.id} style={{ background: 'rgba(255,193,7,0.15)', padding: '6px 12px', borderRadius: '6px', fontSize: '13px' }}>{a.nom}</span>)}</div>
+                </div>
+              )}
+            </>
+          )}
+
+          {activeTab === 'associations' && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                <h2 style={{ fontSize: '24px', margin: 0 }}>{isAdmin ? 'Toutes les associations' : 'Mes associations'}</h2>
+                <button onClick={openNewForm} style={{ background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '10px', padding: '12px 24px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}>+ Nouvelle association</button>
+              </div>
+              {showForm && (
+                <div style={{ background: 'rgba(0,217,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.15)', marginBottom: '24px' }}>
+                  <h3 style={{ marginBottom: '20px' }}>{editingAssoc ? 'Modifier' : 'Nouvelle association'}</h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+                    <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Nom *</label><input type="text" value={formNom} onChange={(e) => setFormNom(e.target.value)} style={inputStyle} /></div>
+                    <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Catégorie *</label><select value={formCategorie} onChange={(e) => setFormCategorie(e.target.value)} style={inputStyle}>{CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}</select></div>
+                  </div>
+                  <div style={{ marginBottom: '20px' }}><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Type de collecte *</label><select value={formTypeCollecte} onChange={(e) => setFormTypeCollecte(e.target.value)} style={inputStyle}><option value="">-- Sélectionner un type --</option><option value="fin_annee">Collecte de fin d'année</option><option value="annuelle">Collecte annuelle</option></select></div>
+                  {formTypeCollecte && (
+                    <>
+                      <p style={{ color: '#00d9ff', fontSize: '14px', fontWeight: '600', marginBottom: '12px' }}>📊 {formTypeCollecte === 'fin_annee' ? 'Collecte 2024 FA' : 'Collecte annuelle 2024'}</p>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Montant (€) *</label><input type="text" value={formCollecte2024 ? formatNumber(formCollecte2024) + ' €' : ''} onChange={(e) => setFormCollecte2024(e.target.value.replace(/[^\d]/g, ''))} placeholder="0 €" style={inputStyle} /></div>
+                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Nombre de dons *</label><input type="text" value={formDons2024 ? formatNumber(formDons2024) : ''} onChange={(e) => setFormDons2024(e.target.value.replace(/[^\d]/g, ''))} placeholder="0" style={inputStyle} /></div>
+                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Don moyen</label><div style={{ ...inputStyle, background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', color: '#00d9ff', fontWeight: '600' }}>{formCollecte2024 && formDons2024 && parseInt(formDons2024) > 0 ? formatNumber(Math.round(parseInt(formCollecte2024) / parseInt(formDons2024))) + ' €' : '-- €'}</div></div>
+                      </div>
+                      <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', marginBottom: '12px' }}>📈 {formTypeCollecte === 'fin_annee' ? 'Collecte 2025 FA' : 'Collecte annuelle 2025'}</p>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Montant (€)</label><input type="text" value={formCollecte2025 ? formatNumber(formCollecte2025) + ' €' : ''} onChange={(e) => setFormCollecte2025(e.target.value.replace(/[^\d]/g, ''))} placeholder="0 €" style={inputStyle} /></div>
+                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Nombre de dons</label><input type="text" value={formDons2025 ? formatNumber(formDons2025) : ''} onChange={(e) => setFormDons2025(e.target.value.replace(/[^\d]/g, ''))} placeholder="0" style={inputStyle} /></div>
+                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Don moyen</label><div style={{ ...inputStyle, background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', color: '#4caf50', fontWeight: '600' }}>{formCollecte2025 && formDons2025 && parseInt(formDons2025) > 0 ? formatNumber(Math.round(parseInt(formCollecte2025) / parseInt(formDons2025))) + ' €' : '-- €'}</div></div>
+                      </div>
+                    </>
+                  )}
+                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                    <button onClick={() => setShowForm(false)} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Annuler</button>
+                    <button onClick={handleSave} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>{editingAssoc ? 'Enregistrer' : 'Créer'}</button>
+                  </div>
+                </div>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {filteredAssociations.map(assoc => (
+                  <div key={assoc.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)', display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr auto', alignItems: 'center', gap: '16px' }}>
+                    <div><p style={{ fontSize: '16px', fontWeight: '600', margin: '0 0 4px' }}>{assoc.nom}</p><span style={{ background: 'rgba(0,217,255,0.1)', color: '#00d9ff', padding: '4px 10px', borderRadius: '4px', fontSize: '12px' }}>{assoc.categorie}</span></div>
+                    <div><p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', margin: '0 0 2px' }}>2024</p><p style={{ fontSize: '15px', fontWeight: '600', margin: 0 }}>{formatMontant(assoc.collecte2024)}</p><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px', margin: 0 }}>{formatNumber(assoc.dons2024)} dons</p></div>
+                    <div><p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', margin: '0 0 2px' }}>2025</p><p style={{ fontSize: '15px', fontWeight: '600', margin: 0 }}>{formatMontant(assoc.collecte2025)}</p><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px', margin: 0 }}>{formatNumber(assoc.dons2025)} dons</p></div>
+                    <div><p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', margin: '0 0 2px' }}>Évolution</p><p style={{ color: assoc.collecte2025 >= assoc.collecte2024 ? '#4caf50' : '#ff5252', fontSize: '18px', fontWeight: '700', margin: 0 }}>{assoc.collecte2025 >= assoc.collecte2024 ? '+' : ''}{calcEvolution(assoc.collecte2024, assoc.collecte2025)}%</p></div>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button onClick={() => openEditForm(assoc)} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '8px 12px', color: '#fff', cursor: 'pointer' }}>✏️</button>
+                      <button onClick={() => setDeleteId(assoc.id)} style={{ background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '8px', padding: '8px 12px', color: '#ff5252', cursor: 'pointer' }}>🗑️</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {activeTab === 'graphiques' && (
+            <>
+              <h2 style={{ fontSize: '24px', marginBottom: '24px' }}>Évolution des collectes</h2>
+              <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
+                <div>
+                  <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '6px' }}>Type de campagne</label>
+                  <select value={graphFilterType} onChange={(e) => setGraphFilterType(e.target.value)} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer', minWidth: '200px' }}>
+                    <option value="fin_annee">Campagne de fin d'année</option>
+                    <option value="annuelle">Collecte annuelle</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '6px' }}>Segmentation par montant (2024)</label>
+                  <select value={graphFilterMontant} onChange={(e) => setGraphFilterMontant(e.target.value)} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer', minWidth: '200px' }}>
+                    <option value="all">Tous les clients</option>
+                    <option value="moins_1m">Clients &lt; 1M€ (2024)</option>
+                    <option value="plus_1m">Clients ≥ 1M€ (2024)</option>
+                  </select>
+                </div>
+              </div>
+              {(() => {
+                const graphAssociations = associations.filter(a => {
+                  if (a.typeCollecte !== graphFilterType) return false;
+                  if (graphFilterMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
+                  if (graphFilterMontant === 'plus_1m' && a.collecte2024 < 1000000) return false;
+                  return true;
+                });
+                const graphTotalCollecte2024 = graphAssociations.reduce((sum, a) => sum + a.collecte2024, 0);
+                const graphTotalCollecte2025 = graphAssociations.reduce((sum, a) => sum + a.collecte2025, 0);
+                const graphTotalDons2024 = graphAssociations.reduce((sum, a) => sum + a.dons2024, 0);
+                const graphTotalDons2025 = graphAssociations.reduce((sum, a) => sum + a.dons2025, 0);
+                const graphStatsByCategorie = CATEGORIES.map(cat => {
+                  const assocs = graphAssociations.filter(a => a.categorie === cat);
+                  return { categorie: cat, count: assocs.length, collecte2024: assocs.reduce((sum, a) => sum + a.collecte2024, 0), collecte2025: assocs.reduce((sum, a) => sum + a.collecte2025, 0) };
+                }).filter(s => s.count > 0);
+                return (
+                  <>
+                    <div style={{ marginBottom: '24px' }}><span style={{ background: 'rgba(0,217,255,0.15)', color: '#00d9ff', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '500' }}>{graphAssociations.length} client{graphAssociations.length > 1 ? 's' : ''} sélectionné{graphAssociations.length > 1 ? 's' : ''}</span></div>
+                    <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1) 0%, rgba(0,153,255,0.05) 100%)', borderRadius: '16px', padding: '28px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
+                      <h3 style={{ fontSize: '16px', marginBottom: '24px', color: '#00d9ff' }}>🌍 Vision globale</h3>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '24px' }}>
+                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', textAlign: 'center' }}>
+                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', margin: '0 0 8px' }}>Évolution collecte</p>
+                          <p style={{ color: graphTotalCollecte2025 >= graphTotalCollecte2024 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: '0 0 8px' }}>{graphTotalCollecte2025 >= graphTotalCollecte2024 ? '+' : ''}{calcEvolution(graphTotalCollecte2024, graphTotalCollecte2025)}%</p>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}>{formatMontant(graphTotalCollecte2024)} → {formatMontant(graphTotalCollecte2025)}</p>
+                        </div>
+                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', textAlign: 'center' }}>
+                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', margin: '0 0 8px' }}>Évolution dons</p>
+                          <p style={{ color: graphTotalDons2025 >= graphTotalDons2024 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: '0 0 8px' }}>{graphTotalDons2025 >= graphTotalDons2024 ? '+' : ''}{calcEvolution(graphTotalDons2024, graphTotalDons2025)}%</p>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}>{formatNumber(graphTotalDons2024)} → {formatNumber(graphTotalDons2025)}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '28px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <h3 style={{ fontSize: '16px', marginBottom: '24px' }}>📈 Progression par secteur</h3>
+                      {graphStatsByCategorie.length === 0 ? <p style={{ color: 'rgba(255,255,255,0.5)', textAlign: 'center', padding: '40px' }}>Aucune donnée pour ces critères</p> : graphStatsByCategorie.map(stat => ({ ...stat, evolution: stat.collecte2024 > 0 ? ((stat.collecte2025 - stat.collecte2024) / stat.collecte2024 * 100) : 0 })).sort((a, b) => b.evolution - a.evolution).map((stat, i) => {
+                        const maxEvol = Math.max(...graphStatsByCategorie.map(s => Math.abs(s.collecte2024 > 0 ? ((s.collecte2025 - s.collecte2024) / s.collecte2024 * 100) : 0)), 1);
+                        return (
+                          <div key={i} style={{ marginBottom: '24px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}><span style={{ fontSize: '15px' }}>{stat.categorie}</span><span style={{ color: stat.evolution >= 0 ? '#4caf50' : '#ff5252', fontSize: '18px', fontWeight: '700' }}>{stat.evolution >= 0 ? '+' : ''}{stat.evolution.toFixed(1)}%</span></div>
+                            <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '8px', height: '32px', overflow: 'hidden' }}>
+                              <div style={{ height: '100%', width: Math.min(Math.abs(stat.evolution) / maxEvol * 100, 100) + '%', background: stat.evolution >= 0 ? 'linear-gradient(90deg, #4caf50, #66bb6a)' : 'linear-gradient(90deg, #ff5252, #ff7b7b)', borderRadius: '8px', display: 'flex', alignItems: 'center', paddingLeft: '12px', minWidth: '80px' }}><span style={{ fontSize: '12px', fontWeight: '600' }}>{formatMontant(stat.collecte2024)} → {formatMontant(stat.collecte2025)}</span></div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
+            </>
+          )}
+
+          {activeTab === 'comparatifs' && (
+            <>
+              <h2 style={{ fontSize: '24px', marginBottom: '24px' }}>Comparatifs</h2>
+              <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '24px' }}>
+                <h3 style={{ fontSize: '16px', marginBottom: '20px' }}>🏆 Top associations par collecte 2025</h3>
+                {[...filteredAssociations].sort((a, b) => b.collecte2025 - a.collecte2025).slice(0, 5).map((assoc, i) => (
+                  <div key={assoc.id} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px 0', borderBottom: i < 4 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                    <span style={{ width: '32px', height: '32px', background: i === 0 ? 'linear-gradient(135deg, #ffd700, #ffb300)' : 'rgba(255,255,255,0.1)', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: '700', color: i === 0 ? '#000' : '#fff' }}>{i + 1}</span>
+                    <div style={{ flex: 1 }}><p style={{ fontSize: '15px', fontWeight: '500', margin: 0 }}>{assoc.nom}</p><p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}>{assoc.categorie}</p></div>
+                    <span style={{ color: '#00d9ff', fontSize: '18px', fontWeight: '700' }}>{formatMontant(assoc.collecte2025)}</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                <h3 style={{ fontSize: '16px', marginBottom: '20px' }}>📈 Meilleures progressions</h3>
+                {[...filteredAssociations].sort((a, b) => parseFloat(calcEvolution(b.collecte2024, b.collecte2025)) - parseFloat(calcEvolution(a.collecte2024, a.collecte2025))).slice(0, 5).map((assoc, i) => (
+                  <div key={assoc.id} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px 0', borderBottom: i < 4 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                    <span style={{ width: '32px', height: '32px', background: 'rgba(76,175,80,0.2)', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: '700', color: '#4caf50' }}>{i + 1}</span>
+                    <div style={{ flex: 1 }}><p style={{ fontSize: '15px', fontWeight: '500', margin: 0 }}>{assoc.nom}</p><p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}>{formatMontant(assoc.collecte2024)} → {formatMontant(assoc.collecte2025)}</p></div>
+                    <span style={{ color: '#4caf50', fontSize: '18px', fontWeight: '700' }}>+{calcEvolution(assoc.collecte2024, assoc.collecte2025)}%</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
