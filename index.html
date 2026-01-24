@@ -81,7 +81,7 @@ function App() {
     const saved = localStorage.getItem('benchmark_associations');
     return saved ? JSON.parse(saved) : INITIAL_ASSOCIATIONS;
   });
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState('graphiques');
   const [editingAssoc, setEditingAssoc] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [filterCategorie, setFilterCategorie] = useState('all');
@@ -90,6 +90,9 @@ function App() {
   const [graphFilterMontant, setGraphFilterMontant] = useState('all');
   const [projectionType, setProjectionType] = useState('fin_annee');
   const [projectionClientId, setProjectionClientId] = useState('');
+  const [showAccessDenied, setShowAccessDenied] = useState(false);
+  const [projectionLaunched, setProjectionLaunched] = useState(false);
+  const [projectionLoading, setProjectionLoading] = useState(false);
   const [benchmarkAssocId, setBenchmarkAssocId] = useState('');
   const [benchmarkType, setBenchmarkType] = useState('fin_annee');
   const [benchmarkMontant, setBenchmarkMontant] = useState('all');
@@ -116,7 +119,7 @@ function App() {
   };
 
   const handleLogin = () => {
-    if (email === 'admin@collecte.fr' && password === 'admin') { setCurrentUser({ id: 1, role: 'admin', name: 'Ludo Admin' }); setActiveTab('dashboard'); setLoginError(''); }
+    if (email === 'admin@collecte.fr' && password === 'admin') { setCurrentUser({ id: 1, role: 'admin', name: 'Ludo Admin' }); setActiveTab('graphiques'); setLoginError(''); }
     else if (email === 'user' && password === 'user') { setCurrentUser({ id: 2, role: 'user', name: 'Utilisateur' }); setActiveTab('graphiques'); setLoginError(''); }
     else { setLoginError('Identifiants incorrects'); }
   };
@@ -176,6 +179,21 @@ function App() {
               <button onClick={() => setDeleteId(null)} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Annuler</button>
               <button onClick={() => confirmDelete(deleteId)} style={{ padding: '12px 24px', background: '#ff5252', border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Supprimer</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showAccessDenied && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={() => setShowAccessDenied(false)}>
+          <div style={{ background: '#1a1a2e', borderRadius: '16px', padding: '32px', maxWidth: '380px', textAlign: 'center', border: '1px solid rgba(255,82,82,0.3)' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontSize: '64px', marginBottom: '16px' }}>🚫</div>
+            <h2 style={{ color: '#ff5252', fontSize: '20px', marginBottom: '12px' }}>🚫 Accès refusé !</h2>
+            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px', marginBottom: '24px' }}>
+              Seul l'admin peut ajouter une association
+            </p>
+            <button onClick={() => setShowAccessDenied(false)} style={{ padding: '12px 28px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>
+              J'ai compris, je reste à ma place 😅
+            </button>
           </div>
         </div>
       )}
@@ -335,7 +353,7 @@ function App() {
 
       <div style={{ display: 'flex' }}>
         <nav className="desktop-nav" style={{ width: '240px', background: 'rgba(22,27,34,0.5)', borderRight: '1px solid rgba(255,255,255,0.06)', padding: '24px 16px', minHeight: 'calc(100vh - 73px)' }}>
-          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'associations', label: 'Associations', icon: '🏢' }, { id: 'dashboard', label: 'Work in progress', icon: '📊' }].map(item => (
+          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'associations', label: 'Associations', icon: '🏢' }].map(item => (
             <button key={item.id} onClick={() => { setActiveTab(item.id); if (item.id === 'associations') setFilterCategorie('all'); }} style={{ width: '100%', padding: '12px 16px', background: activeTab === item.id ? 'rgba(0,217,255,0.1)' : 'transparent', border: 'none', borderRadius: '10px', color: activeTab === item.id ? '#00d9ff' : 'rgba(255,255,255,0.6)', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px', textAlign: 'left' }}><span>{item.icon}</span>{item.label}</button>
           ))}
           <button onClick={resetData} style={{ width: '100%', padding: '12px 16px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '10px', color: '#ff5252', fontSize: '14px', cursor: 'pointer', display: isAdmin ? 'flex' : 'none', alignItems: 'center', gap: '12px', marginTop: '24px', textAlign: 'left' }}><span>🔄</span>Réinitialiser</button>
@@ -349,32 +367,15 @@ function App() {
             </select>
           </div>
 
-          {activeTab === 'dashboard' && (
-            <>
-              <h2 style={{ fontSize: '24px', marginBottom: '24px' }}>Vue d'ensemble</h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px', marginBottom: '36px' }}>
-                {[{ label: 'Total collecté 2024', value: formatMontant(totalCollecte2024), color: '#00d9ff' }, { label: 'Total collecté 2025', value: formatMontant(totalCollecte2025), color: '#4caf50' }, { label: 'Évolution', value: calcEvolution(totalCollecte2024, totalCollecte2025) + '%', color: totalCollecte2025 > totalCollecte2024 ? '#4caf50' : '#ff5252' }, { label: 'Associations', value: filteredAssociations.length, color: '#ffc107' }].map((kpi, i) => (
-                  <div key={i} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', margin: '0 0 8px', textTransform: 'uppercase' }}>{kpi.label}</p>
-                    <p style={{ color: kpi.color, fontSize: '24px', fontWeight: '700', margin: 0 }}>{kpi.value}</p>
-                  </div>
-                ))}
-              </div>
-              {isAdmin && grosClients.length > 0 && (
-                <div style={{ background: 'linear-gradient(135deg, rgba(255,193,7,0.1) 0%, rgba(255,152,0,0.05) 100%)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,193,7,0.2)' }}>
-                  <h3 style={{ fontSize: '16px', marginBottom: '16px', color: '#ffc107' }}>👑 Gros clients (+3 M€)</h3>
-                  <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px', margin: '0 0 8px' }}>{grosClients.length} associations • Total : {formatMontant(grosClients.reduce((s, a) => s + a.collecte2025, 0))}</p>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>{grosClients.map(a => <span key={a.id} style={{ background: 'rgba(255,193,7,0.15)', padding: '6px 12px', borderRadius: '6px', fontSize: '13px' }}>{a.nom}</span>)}</div>
-                </div>
-              )}
-            </>
-          )}
-
           {activeTab === 'associations' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                 <h2 style={{ fontSize: '24px', margin: 0 }}>Toutes les associations</h2>
-                {isAdmin && <button onClick={openNewForm} style={{ background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '10px', padding: '12px 24px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}>+ Nouvelle association</button>}
+                {isAdmin ? (
+                  <button onClick={openNewForm} style={{ background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '10px', padding: '12px 24px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}>+ Nouvelle association</button>
+                ) : (
+                  <button onClick={() => setShowAccessDenied(true)} style={{ background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '10px', padding: '12px 24px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}>+ Nouvelle association</button>
+                )}
               </div>
               {showForm && (
                 <div style={{ background: 'rgba(0,217,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.15)', marginBottom: '24px' }}>
@@ -540,6 +541,41 @@ function App() {
                       </div>
                       <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '16px 0 0', fontStyle: 'italic', textAlign: 'center' }}>💡 Marché global = pondéré par la taille • Moyenne des assos = chaque asso compte pareil</p>
                     </div>
+                    
+                    {/* MIN / MAX ÉVOLUTION */}
+                    {(() => {
+                      const evolutions = graphAssociations.map(a => ({
+                        evol: a.collecte2024 > 0 ? ((a.collecte2025 - a.collecte2024) / a.collecte2024 * 100) : 0
+                      }));
+                      const sorted = [...evolutions].sort((a, b) => a.evol - b.evol);
+                      const minEvol = sorted.length > 0 ? sorted[0].evol : 0;
+                      const maxEvol = sorted.length > 0 ? sorted[sorted.length - 1].evol : 0;
+                      return (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                          <div style={{ background: 'linear-gradient(135deg, rgba(76,175,80,0.15) 0%, rgba(102,187,106,0.1) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(76,175,80,0.3)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                              <span style={{ fontSize: '32px' }}>🚀</span>
+                              <div>
+                                <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', margin: '0 0 4px' }}>Meilleure évolution</p>
+                                <p style={{ color: '#4caf50', fontSize: '28px', fontWeight: '700', margin: 0 }}>+{maxEvol.toFixed(1)}%</p>
+                              </div>
+                            </div>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0, fontStyle: 'italic' }}>La plus forte progression parmi les {graphAssociations.length} clients</p>
+                          </div>
+                          <div style={{ background: 'linear-gradient(135deg, rgba(255,82,82,0.15) 0%, rgba(255,123,123,0.1) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,82,82,0.3)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                              <span style={{ fontSize: '32px' }}>📉</span>
+                              <div>
+                                <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', margin: '0 0 4px' }}>Plus faible évolution</p>
+                                <p style={{ color: minEvol >= 0 ? '#4caf50' : '#ff5252', fontSize: '28px', fontWeight: '700', margin: 0 }}>{minEvol >= 0 ? '+' : ''}{minEvol.toFixed(1)}%</p>
+                              </div>
+                            </div>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0, fontStyle: 'italic' }}>La plus faible progression parmi les {graphAssociations.length} clients</p>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    
                     <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '28px', border: '1px solid rgba(255,255,255,0.06)' }}>
                       <h3 style={{ fontSize: '16px', marginBottom: '24px' }}>📈 Progression par secteur</h3>
                       {graphStatsByCategorie.length === 0 ? <p style={{ color: 'rgba(255,255,255,0.5)', textAlign: 'center', padding: '40px' }}>Aucune donnée pour ces critères</p> : graphStatsByCategorie.map(stat => ({ ...stat, evolution: stat.collecte2024 > 0 ? ((stat.collecte2025 - stat.collecte2024) / stat.collecte2024 * 100) : 0 })).sort((a, b) => b.evolution - a.evolution).map((stat, i) => {
@@ -905,14 +941,14 @@ function App() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '24px' }}>
                 <div>
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Client</label>
-                  <select value={projectionClientId} onChange={(e) => setProjectionClientId(e.target.value)} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
+                  <select value={projectionClientId} onChange={(e) => { setProjectionClientId(e.target.value); setProjectionLaunched(false); }} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="">-- Sélectionner un client --</option>
                     {associations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
                   </select>
                 </div>
                 <div>
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Type de campagne</label>
-                  <select value={projectionType} onChange={(e) => setProjectionType(e.target.value)} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
+                  <select value={projectionType} onChange={(e) => { setProjectionType(e.target.value); setProjectionLaunched(false); }} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="fin_annee">FA 25 vs 24</option>
                     <option value="ifi">IFI 26 vs 25</option>
                     <option value="annuelle">Annuelle 25 vs 24</option>
@@ -923,6 +959,60 @@ function App() {
               {!projectionClientId ? (
                 <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '48px', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
                   <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>👆 Sélectionnez un client pour voir ses projections</p>
+                </div>
+              ) : !projectionLaunched ? (
+                <div style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.1) 0%, rgba(103,58,183,0.1) 100%)', borderRadius: '20px', padding: '60px 40px', border: '1px solid rgba(156,39,176,0.2)', textAlign: 'center' }}>
+                  {projectionLoading ? (
+                    <>
+                      <div style={{ fontSize: '80px', marginBottom: '24px', animation: 'bounce 0.6s infinite alternate' }}>🚀</div>
+                      <style>{`@keyframes bounce { 0% { transform: translateY(0); } 100% { transform: translateY(-20px); } } @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+                      <h3 style={{ color: '#ba68c8', fontSize: '20px', marginBottom: '16px' }}>Calcul des projections en cours...</h3>
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '20px' }}>
+                        {[0, 1, 2].map(i => (
+                          <div key={i} style={{ width: '12px', height: '12px', background: '#ba68c8', borderRadius: '50%', animation: `pulse 1s infinite ${i * 0.2}s` }}></div>
+                        ))}
+                      </div>
+                      <style>{`@keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }`}</style>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px' }}>Analyse des données et génération des projections...</p>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: '72px', marginBottom: '24px' }}>🚀</div>
+                      <h3 style={{ color: '#fff', fontSize: '20px', marginBottom: '12px' }}>Prêt à lancer les projections ?</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
+                        Client sélectionné : <strong style={{ color: '#00d9ff' }}>{associations.find(a => a.id === parseInt(projectionClientId))?.nom}</strong>
+                      </p>
+                      <button 
+                        onClick={() => {
+                          setProjectionLoading(true);
+                          setTimeout(() => {
+                            setProjectionLoading(false);
+                            setProjectionLaunched(true);
+                          }, 3000);
+                        }}
+                        style={{ 
+                          padding: '16px 40px', 
+                          background: 'linear-gradient(135deg, #9c27b0 0%, #673ab7 100%)', 
+                          border: 'none', 
+                          borderRadius: '12px', 
+                          color: '#fff', 
+                          fontSize: '16px', 
+                          fontWeight: '600', 
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          margin: '0 auto',
+                          boxShadow: '0 4px 20px rgba(156,39,176,0.4)',
+                          transition: 'transform 0.2s, box-shadow 0.2s'
+                        }}
+                        onMouseOver={(e) => { e.target.style.transform = 'scale(1.05)'; e.target.style.boxShadow = '0 6px 30px rgba(156,39,176,0.6)'; }}
+                        onMouseOut={(e) => { e.target.style.transform = 'scale(1)'; e.target.style.boxShadow = '0 4px 20px rgba(156,39,176,0.4)'; }}
+                      >
+                        <span style={{ fontSize: '20px' }}>🚀</span> Lancer la projection
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : (() => {
                 const client = associations.find(a => a.id === parseInt(projectionClientId));
