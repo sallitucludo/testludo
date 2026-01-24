@@ -13,6 +13,14 @@
     input, select, button { font-family: inherit; }
     input:focus, select:focus { outline: 2px solid #00d9ff; }
     option { background: #1a1a2e; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
     @media print {
       body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       .no-print, nav, header button { display: none !important; }
@@ -589,6 +597,53 @@ function App() {
                           </div>
                         );
                       })}
+                    </div>
+                    
+                    {/* TOP 5 ANIMÉ */}
+                    <div style={{ background: 'linear-gradient(135deg, rgba(255,215,0,0.1) 0%, rgba(255,152,0,0.05) 100%)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,215,0,0.2)' }}>
+                      <h3 style={{ fontSize: '16px', marginBottom: '20px', color: '#ffd700' }}>🏆 Top 5 meilleures progressions</h3>
+                      {(() => {
+                        const top5 = [...graphAssociations]
+                          .map(a => ({ ...a, evol: a.collecte2024 > 0 ? ((a.collecte2025 - a.collecte2024) / a.collecte2024 * 100) : 0 }))
+                          .sort((a, b) => b.evol - a.evol)
+                          .slice(0, 5);
+                        const maxEvol = top5.length > 0 ? Math.max(...top5.map(a => a.evol), 1) : 1;
+                        const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+                        
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {top5.map((assoc, i) => (
+                              <div key={assoc.id} style={{ 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: '12px',
+                                background: i === 0 ? 'rgba(255,215,0,0.15)' : 'rgba(255,255,255,0.03)',
+                                borderRadius: '12px',
+                                padding: '12px 16px',
+                                border: i === 0 ? '1px solid rgba(255,215,0,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                                animation: `slideIn 0.5s ease ${i * 0.1}s both`
+                              }}>
+                                <span style={{ fontSize: '28px' }}>{medals[i]}</span>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <p style={{ fontSize: '14px', fontWeight: '600', margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{assoc.nom}</p>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <div style={{ flex: 1, height: '8px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
+                                      <div style={{ 
+                                        height: '100%', 
+                                        width: `${(assoc.evol / maxEvol) * 100}%`, 
+                                        background: i === 0 ? 'linear-gradient(90deg, #ffd700, #ffb300)' : 'linear-gradient(90deg, #4caf50, #66bb6a)',
+                                        borderRadius: '4px',
+                                        transition: 'width 1s ease'
+                                      }}></div>
+                                    </div>
+                                    <span style={{ color: i === 0 ? '#ffd700' : '#4caf50', fontSize: '16px', fontWeight: '700', minWidth: '70px', textAlign: 'right' }}>+{assoc.evol.toFixed(1)}%</span>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </>
                 );
