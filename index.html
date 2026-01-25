@@ -4,35 +4,99 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ComparAsso</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <!-- Preconnect pour accélérer les connexions -->
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <!-- Scripts avec defer pour charger en parallèle -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
   <!-- Firebase -->
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <!-- html2canvas pour capture d'écran -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script>
-    // Firebase Configuration
-    const firebaseConfig = {
-      apiKey: "AIzaSyCysnpV9xaNl8cxdtQ8cAmrMY6jja7VYCM",
-      authDomain: "test-asso-46e78.firebaseapp.com",
-      projectId: "test-asso-46e78",
-      storageBucket: "test-asso-46e78.firebasestorage.app",
-      messagingSenderId: "657001275578",
-      appId: "1:657001275578:web:4ad5e045600965dced6283",
-      measurementId: "G-ZHJR60BREG"
-    };
-    // Initialize Firebase
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.firestore();
-  </script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Segoe UI', -apple-system, sans-serif; overflow-x: hidden; }
     input, select, button { font-family: inherit; }
     input:focus, select:focus { outline: 2px solid #00d9ff; }
     option { background: #1a1a2e; }
+    
+    /* SPLASH SCREEN */
+    #splash {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0a1628 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999999;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #splash.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+    #splash-logo {
+      width: 100px;
+      height: 100px;
+      background: linear-gradient(135deg, #00d9ff 0%, #0066ff 100%);
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 50px;
+      margin-bottom: 30px;
+      animation: splash-pulse 2s ease-in-out infinite;
+      box-shadow: 0 20px 60px rgba(0,217,255,0.4);
+    }
+    @keyframes splash-pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 20px 60px rgba(0,217,255,0.4); }
+      50% { transform: scale(1.05); box-shadow: 0 25px 80px rgba(0,217,255,0.6); }
+    }
+    #splash-title {
+      color: #fff;
+      font-size: 32px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      letter-spacing: -0.5px;
+    }
+    #splash-title span {
+      background: linear-gradient(135deg, #00d9ff, #0099ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    #splash-subtitle {
+      color: rgba(255,255,255,0.5);
+      font-size: 14px;
+      margin-bottom: 40px;
+    }
+    #splash-loader {
+      display: flex;
+      gap: 8px;
+    }
+    #splash-loader span {
+      width: 12px;
+      height: 12px;
+      background: #00d9ff;
+      border-radius: 50%;
+      animation: splash-bounce 1.4s ease-in-out infinite;
+    }
+    #splash-loader span:nth-child(1) { animation-delay: 0s; }
+    #splash-loader span:nth-child(2) { animation-delay: 0.2s; }
+    #splash-loader span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes splash-bounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    #splash-text {
+      color: rgba(255,255,255,0.4);
+      font-size: 12px;
+      margin-top: 20px;
+    }
+    
     @keyframes slideIn {
       from { opacity: 0; transform: translateX(-20px); }
       to { opacity: 1; transform: translateX(0); }
@@ -68,9 +132,58 @@
   </style>
 </head>
 <body>
+  <!-- SPLASH SCREEN -->
+  <div id="splash">
+    <div id="splash-logo">📊</div>
+    <h1 id="splash-title">Compar<span>Asso</span></h1>
+    <p id="splash-subtitle">Plateforme de suivi des collectes</p>
+    <div id="splash-loader">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+    <p id="splash-text">Chargement en cours...</p>
+  </div>
+  
   <div id="root"></div>
+  
+  <!-- Firebase Config - s'exécute après le chargement des scripts -->
+  <script>
+    // Attendre que Firebase soit chargé
+    function initFirebase() {
+      if (typeof firebase !== 'undefined') {
+        const firebaseConfig = {
+          apiKey: "AIzaSyCysnpV9xaNl8cxdtQ8cAmrMY6jja7VYCM",
+          authDomain: "test-asso-46e78.firebaseapp.com",
+          projectId: "test-asso-46e78",
+          storageBucket: "test-asso-46e78.firebasestorage.app",
+          messagingSenderId: "657001275578",
+          appId: "1:657001275578:web:4ad5e045600965dced6283",
+          measurementId: "G-ZHJR60BREG"
+        };
+        firebase.initializeApp(firebaseConfig);
+        window.db = firebase.firestore();
+      } else {
+        setTimeout(initFirebase, 50);
+      }
+    }
+    initFirebase();
+    
+    // Cacher le splash quand l'app est prête
+    function hideSplash() {
+      const splash = document.getElementById('splash');
+      if (splash) {
+        splash.classList.add('hidden');
+        setTimeout(() => splash.remove(), 500);
+      }
+    }
+  </script>
+  
   <script type="text/babel">
 const { useState, useEffect } = React;
+
+// Cacher le splash dès que React est monté
+React.useEffect && setTimeout(hideSplash, 100);
 
 const CATEGORIES = ['Aide internationale', 'Catholique', 'Médical et secourisme', 'Enfance', 'Social', 'Protection animale'];
 
@@ -4877,7 +4990,7 @@ Règles:
   );
 }
 
-ReactDOM.render(<App />, document.getElementById('root'));
+ReactDOM.render(<App />, document.getElementById('root'), hideSplash);
   </script>
 </body>
 </html>
