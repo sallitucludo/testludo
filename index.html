@@ -3293,8 +3293,8 @@ Règles:
                               return (
                                 <div key={type} style={{ background: bgColor, borderRadius: '12px', padding: '18px', border: `1px solid ${borderColor}` }}>
                                   {(() => {
-                                    // Trouver les années disponibles (ordre chronologique: ancien → récent)
-                                    const availableYears = ['2020', '2021', '2022', '2023', '2024', '2025'].filter(y => data[`collecte${y}`] || data[`collecte${y}`] === 0);
+                                    // Trouver les années disponibles (ordre chronologique: ancien → récent) - SEULEMENT celles avec collecte > 0
+                                    const availableYears = ['2020', '2021', '2022', '2023', '2024', '2025'].filter(y => data[`collecte${y}`] && data[`collecte${y}`] > 0);
                                     const compKey = `${asso.id}_${type}`;
                                     const lastTwo = availableYears.slice(-2);
                                     
