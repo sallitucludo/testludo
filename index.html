@@ -74,28 +74,6 @@ const { useState, useEffect } = React;
 
 const CATEGORIES = ['Aide internationale', 'Catholique', 'Médical et secourisme', 'Enfance', 'Social', 'Protection animale'];
 
-const INITIAL_ASSOCIATIONS = [
-  { id: 1, userId: 1, nom: 'CCFD-Terre Solidaire', categorie: 'Aide internationale', typeCollecte: 'fin_annee', collecte2024: 1534669, dons2024: 7600, collecte2025: 1589091, dons2025: 8073 },
-  { id: 2, userId: 1, nom: 'CFRT', categorie: 'Catholique', typeCollecte: 'fin_annee', collecte2024: 895711, dons2024: 8453, collecte2025: 953338, dons2025: 8585 },
-  { id: 3, userId: 1, nom: 'SNSM', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 3664329, dons2024: 26760, collecte2025: 4144797, dons2025: 29966 },
-  { id: 4, userId: 1, nom: 'FAE', categorie: 'Enfance', typeCollecte: 'fin_annee', collecte2024: 493540, dons2024: 3260, collecte2025: 660057, dons2025: 3949 },
-  { id: 5, userId: 1, nom: 'La CDE', categorie: 'Enfance', typeCollecte: 'fin_annee', collecte2024: 778721, dons2024: 6570, collecte2025: 848070, dons2025: 6712 },
-  { id: 6, userId: 1, nom: 'ICM', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 1623665, dons2024: 10465, collecte2025: 1911369, dons2025: 12996 },
-  { id: 7, userId: 1, nom: 'Fondation HCL', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 148663, dons2024: 933, collecte2025: 133555, dons2025: 937 },
-  { id: 8, userId: 1, nom: 'AP-HP', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 434552, dons2024: 2089, collecte2025: 533389, dons2025: 2554 },
-  { id: 9, userId: 1, nom: 'FRM', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 3123446, dons2024: 23691, collecte2025: 3838846, dons2025: 29705 },
-  { id: 10, userId: 1, nom: 'FPARKINSON', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 335707, dons2024: 2097, collecte2025: 400035, dons2025: 2491 },
-  { id: 11, userId: 1, nom: 'IPL', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 371897, dons2024: 2760, collecte2025: 407676, dons2025: 3000 },
-  { id: 12, userId: 1, nom: 'Sidaction', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 1057080, dons2024: 10106, collecte2025: 1221651, dons2025: 11835 },
-  { id: 13, userId: 1, nom: 'OMF', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 1053265, dons2024: 5697, collecte2025: 1113895, dons2025: 5767 },
-  { id: 14, userId: 1, nom: 'Cimade', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 873456, dons2024: 4825, collecte2025: 1020613, dons2025: 5586 },
-  { id: 15, userId: 1, nom: 'AVH', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 295521, dons2024: 2594, collecte2025: 314202, dons2025: 2853 },
-  { id: 16, userId: 1, nom: "L'Îlot", categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 159504, dons2024: 1028, collecte2025: 189321, dons2025: 1152 },
-  { id: 17, userId: 1, nom: 'FFBA', categorie: 'Social', typeCollecte: 'fin_annee', collecte2024: 1634109, dons2024: 9232, collecte2025: 2002925, dons2025: 11284 },
-  { id: 18, userId: 1, nom: 'Agir pour le Coeur des Femmes', categorie: 'Médical et secourisme', typeCollecte: 'fin_annee', collecte2024: 46882, dons2024: 319, collecte2025: 92311, dons2025: 631 },
-  { id: 19, userId: 1, nom: 'SOS Méditerranée', categorie: 'Aide internationale', typeCollecte: 'fin_annee', collecte2024: 248110, dons2024: 1363, collecte2025: 363815, dons2025: 2229 },
-];
-
 const formatMontant = (montant) => {
   return new Intl.NumberFormat('fr-FR').format(montant) + ' €';
 };
@@ -112,10 +90,6 @@ function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [associations, setAssociations] = useState(() => {
-    const saved = localStorage.getItem('benchmark_associations');
-    return saved ? JSON.parse(saved) : INITIAL_ASSOCIATIONS;
-  });
   const [activeTab, setActiveTab] = useState('graphiques');
   const [editingAssoc, setEditingAssoc] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -157,6 +131,9 @@ function App() {
   // Associations enrichies depuis Firebase (données benchmark)
   const [firebaseAssociations, setFirebaseAssociations] = useState([]);
   const [firebaseAssosLoading, setFirebaseAssosLoading] = useState(true);
+  
+  // Mode clair pour les graphiques exportables
+  const [trajectoryLightMode, setTrajectoryLightMode] = useState(false);
   
   // Popup de confirmation pour nouvelles associations
   const [pendingNewAssos, setPendingNewAssos] = useState([]); // [{originalName, correctedName, data, index}]
@@ -225,16 +202,29 @@ function App() {
   const [formCollecte2025, setFormCollecte2025] = useState('');
   const [formDons2025, setFormDons2025] = useState('');
 
-  useEffect(() => {
-    localStorage.setItem('benchmark_associations', JSON.stringify(associations));
-  }, [associations]);
-
-  const resetData = () => {
-    if (confirm('Réinitialiser toutes les données ? Vous retrouverez les 18 associations de base.')) {
-      localStorage.removeItem('benchmark_associations');
-      setAssociations(INITIAL_ASSOCIATIONS);
-    }
-  };
+  // Variable dérivée : transformer Firebase en format associations compatible
+  const associations = React.useMemo(() => {
+    const result = [];
+    firebaseAssociations.forEach(asso => {
+      const campagnes = asso.campagnes || {};
+      Object.entries(campagnes).forEach(([type, data]) => {
+        // Mapper les types: 'fa' -> 'fin_annee'
+        const mappedType = type === 'fa' ? 'fin_annee' : type;
+        result.push({
+          id: `${asso.id}-${type}`,
+          odooId: asso.id,
+          nom: asso.nom,
+          categorie: asso.secteur,
+          typeCollecte: mappedType,
+          collecte2024: data.collecte2024 || 0,
+          collecte2025: data.collecte2025 || 0,
+          dons2024: data.dons2024 || 0,
+          dons2025: data.dons2025 || 0
+        });
+      });
+    });
+    return result;
+  }, [firebaseAssociations]);
 
   // Timer pour l'analyse
   React.useEffect(() => {
@@ -587,15 +577,6 @@ Règles:
     else { setLoginError('Identifiants incorrects'); }
   };
   const handleLogout = () => { setCurrentUser(null); setEmail(''); setPassword(''); };
-  const openNewForm = () => { setEditingAssoc(null); setFormNom(''); setFormCategorie(CATEGORIES[0]); setFormTypeCollecte(''); setFormCollecte2024(''); setFormDons2024(''); setFormCollecte2025(''); setFormDons2025(''); setShowForm(true); };
-  const openEditForm = (assoc) => { setEditingAssoc(assoc); setFormNom(assoc.nom); setFormCategorie(assoc.categorie); setFormTypeCollecte(assoc.typeCollecte || 'fin_annee'); setFormCollecte2024(assoc.collecte2024); setFormDons2024(assoc.dons2024); setFormCollecte2025(assoc.collecte2025); setFormDons2025(assoc.dons2025); setShowForm(true); };
-  const handleSave = () => {
-    if (!formNom || !formCollecte2024 || !formDons2024) return;
-    const newAssoc = { id: editingAssoc ? editingAssoc.id : Date.now(), userId: editingAssoc ? editingAssoc.userId : currentUser.id, nom: formNom, categorie: formCategorie, typeCollecte: formTypeCollecte, collecte2024: parseInt(formCollecte2024) || 0, dons2024: parseInt(formDons2024) || 0, collecte2025: parseInt(formCollecte2025) || 0, dons2025: parseInt(formDons2025) || 0 };
-    if (editingAssoc) { setAssociations(associations.map(a => a.id === editingAssoc.id ? newAssoc : a)); } else { setAssociations([...associations, newAssoc]); }
-    setShowForm(false); setEditingAssoc(null);
-  };
-  const confirmDelete = (id) => { setAssociations(associations.filter(a => a.id !== id)); setDeleteId(null); };
 
   // Fonction pour copier un bloc en image dans le presse-papier
   const copyBlockAsImage = async (elementId) => {
@@ -1884,27 +1865,8 @@ Règles:
                     </div>
                   </div>
               {(() => {
-                // Transformer les données Firebase en format compatible
-                const firebaseToAssociations = [];
-                firebaseAssociations.forEach(asso => {
-                  const campagnes = asso.campagnes || {};
-                  Object.entries(campagnes).forEach(([type, data]) => {
-                    // Mapper les types: 'ifi' -> 'ifi', 'fa' -> 'fin_annee', 'annuelle' -> 'annuelle'
-                    const mappedType = type === 'fa' ? 'fin_annee' : type;
-                    firebaseToAssociations.push({
-                      id: `${asso.id}-${type}`,
-                      nom: asso.nom,
-                      categorie: asso.secteur,
-                      typeCollecte: mappedType,
-                      collecte2024: data.collecte2024 || 0,
-                      collecte2025: data.collecte2025 || 0,
-                      dons2024: data.dons2024 || 0,
-                      dons2025: data.dons2025 || 0
-                    });
-                  });
-                });
-                
-                const graphAssociations = firebaseToAssociations.filter(a => {
+                // Utiliser la variable associations (dérivée de Firebase)
+                const graphAssociations = associations.filter(a => {
                   if (a.typeCollecte !== graphFilterType) return false;
                   if (graphFilterMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
                   if (graphFilterMontant === 'plus_1m' && a.collecte2024 < 1000000) return false;
@@ -2149,12 +2111,38 @@ Règles:
               <h2 style={{ fontSize: '20px', marginBottom: '8px' }}>Où se situe mon association</h2>
               <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Benchmark non nominatif</p>
               
+              {(() => {
+                // Transformer les données Firebase pour Mon positionnement
+                const benchmarkAssociations = [];
+                firebaseAssociations.forEach(asso => {
+                  const campagnes = asso.campagnes || {};
+                  Object.entries(campagnes).forEach(([type, data]) => {
+                    const mappedType = type === 'fa' ? 'fin_annee' : type;
+                    benchmarkAssociations.push({
+                      id: `${asso.id}-${type}`,
+                      visibleId: asso.id,
+                      nom: asso.nom,
+                      categorie: asso.secteur,
+                      typeCollecte: mappedType,
+                      collecte2024: data.collecte2024 || 0,
+                      collecte2025: data.collecte2025 || 0,
+                      dons2024: data.dons2024 || 0,
+                      dons2025: data.dons2025 || 0
+                    });
+                  });
+                });
+                
+                // Liste unique des associations pour le sélecteur
+                const uniqueAssos = [...new Map(benchmarkAssociations.map(a => [a.nom, a])).values()];
+                
+                return (
+                  <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '24px' }}>
                 <div>
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Association</label>
                   <select value={benchmarkAssocId} onChange={(e) => setBenchmarkAssocId(e.target.value)} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="">-- Choisir --</option>
-                    {associations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                    {uniqueAssos.map(a => <option key={a.id} value={a.nom}>{a.nom}</option>)}
                   </select>
                 </div>
                 <div>
@@ -2180,8 +2168,20 @@ Règles:
                   <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>👆 Sélectionnez une association</p>
                 </div>
               ) : (() => {
-                const selectedAssoc = associations.find(a => a.id === parseInt(benchmarkAssocId));
-                if (!selectedAssoc) return null;
+                // Trouver l'association sélectionnée avec le bon type de campagne
+                const selectedAssoc = benchmarkAssociations.find(a => a.nom === benchmarkAssocId && a.typeCollecte === benchmarkType);
+                
+                if (!selectedAssoc) {
+                  return (
+                    <div style={{ background: 'rgba(255,152,0,0.1)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,152,0,0.3)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
+                      <p style={{ color: '#ffb74d', fontSize: '16px', fontWeight: '600', marginBottom: '8px' }}>Pas de données pour cette campagne</p>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>
+                        <strong>{benchmarkAssocId}</strong> n'a pas de données pour {benchmarkType === 'ifi' ? 'IFI' : benchmarkType === 'fin_annee' ? 'FA' : 'Annuelle'}
+                      </p>
+                    </div>
+                  );
+                }
                 
                 const filterByMontant = (a) => {
                   if (benchmarkMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
@@ -2189,7 +2189,7 @@ Règles:
                   return true;
                 };
                 
-                const assocsSameType = associations.filter(a => a.typeCollecte === benchmarkType && a.id !== selectedAssoc.id && filterByMontant(a));
+                const assocsSameType = benchmarkAssociations.filter(a => a.typeCollecte === benchmarkType && a.nom !== selectedAssoc.nom && filterByMontant(a));
                 const assocsSameCategorie = assocsSameType.filter(a => a.categorie === selectedAssoc.categorie);
                 
                 const calcEvol = (a) => a.collecte2024 > 0 ? ((a.collecte2025 - a.collecte2024) / a.collecte2024 * 100) : 0;
@@ -2313,7 +2313,7 @@ Règles:
                     {/* BADGES */}
                     {(() => {
                       const badges = [];
-                      const allAssosSameType = associations.filter(a => a.typeCollecte === benchmarkType);
+                      const allAssosSameType = benchmarkAssociations.filter(a => a.typeCollecte === benchmarkType);
                       const sortedByEvol = [...allAssosSameType].sort((a, b) => {
                         const evolA = a.collecte2024 > 0 ? ((a.collecte2025 - a.collecte2024) / a.collecte2024 * 100) : 0;
                         const evolB = b.collecte2024 > 0 ? ((b.collecte2025 - b.collecte2024) / b.collecte2024 * 100) : 0;
@@ -2356,7 +2356,7 @@ Règles:
                     
                     {/* CLASSEMENT ANONYMISÉ */}
                     {(() => {
-                      const allAssosSameType = associations.filter(a => a.typeCollecte === benchmarkType);
+                      const allAssosSameType = benchmarkAssociations.filter(a => a.typeCollecte === benchmarkType);
                       const total = allAssosSameType.length;
                       
                       const sortedByEvol = [...allAssosSameType].sort((a, b) => {
@@ -2417,7 +2417,7 @@ Règles:
                         💡 Marché global = pondéré • Moyenne = chaque asso compte pareil
                       </p>
                     </div>
-                  </>
+                  </> 
                 );
               })()}
             </>
@@ -2670,18 +2670,41 @@ Règles:
                       </div>
                       
                       {/* Graphique trajectoire */}
-                      <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px' }}>
-                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '12px' }}>📈 Trajectoire de croissance</p>
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '120px' }}>
+                      <div id="trajectory-chart" style={{ background: trajectoryLightMode ? '#f5f5f5' : 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', position: 'relative', transition: 'all 0.3s' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                          <p style={{ color: trajectoryLightMode ? '#333' : 'rgba(255,255,255,0.6)', fontSize: '13px', margin: 0, fontWeight: '600' }}>📈 Trajectoire de croissance</p>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button onClick={() => setTrajectoryLightMode(!trajectoryLightMode)} title={trajectoryLightMode ? "Mode sombre" : "Mode clair"} style={{ width: '32px', height: '32px', background: trajectoryLightMode ? '#333' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{trajectoryLightMode ? '🌙' : '☀️'}</button>
+                            <button onClick={() => copyBlockAsImage('trajectory-chart')} title="Copier l'image" style={{ width: '32px', height: '32px', background: trajectoryLightMode ? '#e0e0e0' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: trajectoryLightMode ? '#333' : '#fff', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📋</button>
+                            <button onClick={() => downloadBlockAsImage('trajectory-chart', 'trajectoire-croissance.png')} title="Télécharger" style={{ width: '32px', height: '32px', background: trajectoryLightMode ? '#e0e0e0' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: trajectoryLightMode ? '#333' : '#fff', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📥</button>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', height: '180px' }}>
                           {trajectory.map((item, i) => {
                             const maxCollecte = trajectory[trajectory.length - 1].collecte;
                             const height = (item.collecte / maxCollecte) * 100;
                             const colors = ['#00d9ff', '#ba68c8', '#9c27b0', '#ff9800', '#ff5722', '#ffc107'];
                             return (
                               <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                <div style={{ background: colors[i], width: '100%', height: `${height}px`, borderRadius: '6px 6px 0 0', minHeight: '20px' }}></div>
-                                <p style={{ color: colors[i], fontSize: '11px', fontWeight: '700', margin: '6px 0 2px' }}>{item.year}</p>
-                                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '9px', margin: 0 }}>{(item.collecte / 1000000).toFixed(2)}M€</p>
+                                <div style={{ 
+                                  background: colors[i], 
+                                  width: '100%', 
+                                  height: `${Math.max(height, 30)}%`, 
+                                  borderRadius: '8px 8px 0 0', 
+                                  minHeight: '60px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  padding: '8px 4px',
+                                  boxSizing: 'border-box'
+                                }}>
+                                  <p style={{ color: i >= 3 ? '#000' : '#fff', fontSize: '18px', fontWeight: '800', margin: '0 0 2px', textShadow: i >= 3 ? 'none' : '0 1px 2px rgba(0,0,0,0.3)' }}>
+                                    {(item.collecte / 1000000).toFixed(2)}
+                                  </p>
+                                  <p style={{ color: i >= 3 ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.8)', fontSize: '10px', fontWeight: '600', margin: 0 }}>M€</p>
+                                </div>
+                                <p style={{ color: trajectoryLightMode ? '#333' : colors[i], fontSize: '14px', fontWeight: '700', margin: '8px 0 0' }}>{item.year}</p>
                               </div>
                             );
                           })}
