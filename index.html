@@ -121,6 +121,8 @@ function App() {
   const [showForm, setShowForm] = useState(false);
   const [filterCategorie, setFilterCategorie] = useState('all');
   const [deleteId, setDeleteId] = useState(null);
+  const [deleteClientId, setDeleteClientId] = useState(null);
+  const [deleteClientName, setDeleteClientName] = useState('');
   const [graphFilterType, setGraphFilterType] = useState('');
   const [graphFilterMontant, setGraphFilterMontant] = useState('');
   const [dashboardStep, setDashboardStep] = useState(1); // 1: choix campagne, 2: choix segmentation, 3: dashboard
@@ -2037,28 +2039,42 @@ Règles:
                           const validAssos = addStatsMultiData.filter(a => a.nom?.trim() && a.collecte2024 && a.collecte2025);
                           if (validAssos.length === 0) { alert('Veuillez remplir au moins un client avec nom et collectes'); return; }
                           
-                          setAddStatsSaving(true);
-                          let saved = 0, created = 0, errors = 0;
+                          // Identifier les nouveaux clients
+                          const newClients = [];
+                          const existingClients = [];
                           
                           for (const asso of validAssos) {
-                            try {
-                              const nomNormalized = asso.nom.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-                              const existingClient = firebaseAssociations.find(a => a.nomNormalized === nomNormalized || a.nom.toLowerCase() === asso.nom.trim().toLowerCase());
-                              const campagneData = { collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
-                              
-                              if (existingClient) {
-                                await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
-                                saved++;
-                              } else {
-                                await db.collection('associations_data').add({ nom: asso.nom.trim(), nomNormalized, secteur: asso.secteur, campagnes: { [addStatsCampagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
-                                created++;
-                              }
-                            } catch (e) { errors++; console.error(e); }
+                            const nomNormalized = asso.nom.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+                            const existingClient = firebaseAssociations.find(a => a.nomNormalized === nomNormalized || a.nom.toLowerCase() === asso.nom.trim().toLowerCase());
+                            
+                            if (existingClient) {
+                              existingClients.push({ ...asso, existingId: existingClient.id });
+                            } else {
+                              newClients.push({ ...asso, confirmedName: asso.nom.trim() });
+                            }
                           }
                           
-                          alert(`✅ Terminé !\n${saved} client(s) mis à jour\n${created} nouveau(x) client(s) créé(s)${errors > 0 ? `\n${errors} erreur(s)` : ''}`);
-                          setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsNbAssos(1);
-                          setAddStatsSaving(false);
+                          // S'il y a des nouveaux clients, demander confirmation
+                          if (newClients.length > 0) {
+                            setAddStatsPendingData({ newClients, existingClients });
+                            setAddStatsShowConfirm(true);
+                          } else {
+                            // Que des clients existants, sauvegarder directement
+                            setAddStatsSaving(true);
+                            let saved = 0, errors = 0;
+                            
+                            for (const asso of existingClients) {
+                              try {
+                                const campagneData = { collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                                await db.collection('associations_data').doc(asso.existingId).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
+                                saved++;
+                              } catch (e) { errors++; console.error(e); }
+                            }
+                            
+                            alert(`✅ Terminé !\n${saved} client(s) mis à jour${errors > 0 ? `\n${errors} erreur(s)` : ''}`);
+                            setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsNbAssos(1);
+                            setAddStatsSaving(false);
+                          }
                         }}
                         disabled={addStatsSaving}
                         style={{ width: '100%', padding: '16px', background: 'linear-gradient(135deg, #4caf50, #8bc34a)', border: 'none', borderRadius: '12px', color: '#fff', fontSize: '16px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}
@@ -2070,37 +2086,106 @@ Règles:
                 </div>
               )}
 
-              {/* POPUP CONFIRMATION NOUVEAU CLIENT */}
+              {/* POPUP CONFIRMATION NOUVEAU(X) CLIENT(S) */}
               {addStatsShowConfirm && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-                  <div style={{ background: '#1a1a2e', borderRadius: '20px', padding: '32px', maxWidth: '500px', width: '90%', border: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px', overflow: 'auto' }}>
+                  <div style={{ background: '#1a1a2e', borderRadius: '20px', padding: '32px', maxWidth: '600px', width: '100%', border: '1px solid rgba(255,255,255,0.1)', maxHeight: '90vh', overflow: 'auto' }}>
                     <div style={{ textAlign: 'center', marginBottom: '24px' }}>
                       <div style={{ fontSize: '48px', marginBottom: '16px' }}>🆕</div>
-                      <h3 style={{ color: '#fff', fontSize: '20px', margin: '0 0 8px' }}>Nouveau client détecté</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Ce client n'existe pas encore dans la base de données</p>
+                      <h3 style={{ color: '#fff', fontSize: '20px', margin: '0 0 8px' }}>
+                        {addStatsPendingData?.newClients ? `${addStatsPendingData.newClients.length} nouveau(x) client(s) détecté(s)` : 'Nouveau client détecté'}
+                      </h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>
+                        {addStatsPendingData?.newClients ? 'Vérifiez et confirmez les noms avant création' : 'Ce client n\'existe pas encore dans la base de données'}
+                      </p>
+                      {addStatsPendingData?.existingClients?.length > 0 && (
+                        <p style={{ color: '#4caf50', fontSize: '13px', margin: '8px 0 0' }}>
+                          ✓ {addStatsPendingData.existingClients.length} client(s) existant(s) seront mis à jour
+                        </p>
+                      )}
                     </div>
-                    <div style={{ marginBottom: '24px' }}>
-                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px' }}>Confirmez ou modifiez le nom du client :</label>
-                      <input type="text" value={addStatsConfirmName} onChange={(e) => setAddStatsConfirmName(e.target.value)} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '2px solid rgba(0,217,255,0.3)', borderRadius: '10px', color: '#fff', fontSize: '16px', outline: 'none', textAlign: 'center', fontWeight: '600' }} />
-                    </div>
+
+                    {/* Mode multi-clients */}
+                    {addStatsPendingData?.newClients && (
+                      <div style={{ marginBottom: '24px' }}>
+                        <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '12px' }}>Confirmez ou modifiez les noms :</label>
+                        {addStatsPendingData.newClients.map((client, index) => (
+                          <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                            <span style={{ background: 'linear-gradient(135deg, #00d9ff, #0099ff)', width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: '700', color: '#fff', flexShrink: 0 }}>{index + 1}</span>
+                            <input 
+                              type="text" 
+                              value={client.confirmedName} 
+                              onChange={(e) => {
+                                const updated = [...addStatsPendingData.newClients];
+                                updated[index].confirmedName = e.target.value;
+                                setAddStatsPendingData({ ...addStatsPendingData, newClients: updated });
+                              }} 
+                              style={{ flex: 1, padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: '2px solid rgba(0,217,255,0.3)', borderRadius: '10px', color: '#fff', fontSize: '14px', outline: 'none', fontWeight: '500' }} 
+                            />
+                            <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', flexShrink: 0 }}>{client.secteur}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Mode single client (ancien comportement) */}
+                    {!addStatsPendingData?.newClients && addStatsPendingData?.nom && (
+                      <div style={{ marginBottom: '24px' }}>
+                        <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px' }}>Confirmez ou modifiez le nom du client :</label>
+                        <input type="text" value={addStatsConfirmName} onChange={(e) => setAddStatsConfirmName(e.target.value)} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '2px solid rgba(0,217,255,0.3)', borderRadius: '10px', color: '#fff', fontSize: '16px', outline: 'none', textAlign: 'center', fontWeight: '600' }} />
+                      </div>
+                    )}
+
                     <div style={{ display: 'flex', gap: '12px' }}>
                       <button onClick={() => { setAddStatsShowConfirm(false); setAddStatsPendingData(null); }} style={{ flex: 1, padding: '14px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>Annuler</button>
                       <button 
                         onClick={async () => {
                           setAddStatsSaving(true);
-                          try {
-                            const nomNormalized = addStatsConfirmName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-                            const campagneData = { collecte2024: addStatsPendingData.collecte2024, collecte2025: addStatsPendingData.collecte2025, dons2024: addStatsPendingData.dons2024, dons2025: addStatsPendingData.dons2025, evolution: addStatsPendingData.evolution, lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
-                            await db.collection('associations_data').add({ nom: addStatsConfirmName.trim(), nomNormalized: nomNormalized, secteur: addStatsPendingData.secteur, campagnes: { [addStatsPendingData.campagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
-                            alert('✅ Nouveau client créé avec succès !');
-                            setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsNom(''); setAddStatsCollecte2024(''); setAddStatsCollecte2025(''); setAddStatsDons2024(''); setAddStatsDons2025(''); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsImagePreview(null); setAddStatsExtractedData(null);
-                          } catch (error) { console.error('Erreur Firebase:', error); alert('Erreur lors de la création'); }
+                          
+                          // Mode multi-clients
+                          if (addStatsPendingData?.newClients) {
+                            let saved = 0, created = 0, errors = 0;
+                            
+                            // Sauvegarder les clients existants
+                            for (const asso of (addStatsPendingData.existingClients || [])) {
+                              try {
+                                const campagneData = { collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                                await db.collection('associations_data').doc(asso.existingId).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
+                                saved++;
+                              } catch (e) { errors++; console.error(e); }
+                            }
+                            
+                            // Créer les nouveaux clients
+                            for (const asso of addStatsPendingData.newClients) {
+                              if (!asso.confirmedName?.trim()) continue;
+                              try {
+                                const nomNormalized = asso.confirmedName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+                                const campagneData = { collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                                await db.collection('associations_data').add({ nom: asso.confirmedName.trim(), nomNormalized, secteur: asso.secteur, campagnes: { [addStatsCampagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
+                                created++;
+                              } catch (e) { errors++; console.error(e); }
+                            }
+                            
+                            alert(`✅ Terminé !\n${saved} client(s) mis à jour\n${created} nouveau(x) client(s) créé(s)${errors > 0 ? `\n${errors} erreur(s)` : ''}`);
+                            setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsNbAssos(1);
+                          } 
+                          // Mode single client
+                          else if (addStatsPendingData?.nom) {
+                            try {
+                              const nomNormalized = addStatsConfirmName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+                              const campagneData = { collecte2024: addStatsPendingData.collecte2024, collecte2025: addStatsPendingData.collecte2025, dons2024: addStatsPendingData.dons2024, dons2025: addStatsPendingData.dons2025, evolution: addStatsPendingData.evolution, lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                              await db.collection('associations_data').add({ nom: addStatsConfirmName.trim(), nomNormalized: nomNormalized, secteur: addStatsPendingData.secteur, campagnes: { [addStatsPendingData.campagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
+                              alert('✅ Nouveau client créé avec succès !');
+                              setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]);
+                            } catch (error) { console.error('Erreur Firebase:', error); alert('Erreur lors de la création'); }
+                          }
+                          
                           setAddStatsSaving(false);
                         }}
-                        disabled={!addStatsConfirmName.trim() || addStatsSaving}
+                        disabled={addStatsSaving}
                         style={{ flex: 2, padding: '14px', background: 'linear-gradient(135deg, #4caf50, #8bc34a)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                       >
-                        {addStatsSaving ? 'Création...' : '✅ Confirmer et créer'}
+                        {addStatsSaving ? 'Enregistrement...' : `✅ Confirmer et créer ${addStatsPendingData?.newClients ? addStatsPendingData.newClients.length + ' client(s)' : ''}`}
                       </button>
                     </div>
                   </div>
@@ -2163,9 +2248,17 @@ Règles:
                               </span>
                             </div>
                           </div>
-                          <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '11px', margin: 0 }}>
-                            Màj: {new Date(asso.lastUpdate).toLocaleDateString('fr-FR')}
-                          </p>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '11px', margin: 0 }}>
+                              Màj: {new Date(asso.lastUpdate).toLocaleDateString('fr-FR')}
+                            </p>
+                            <button 
+                              onClick={() => { setDeleteClientId(asso.id); setDeleteClientName(asso.nom); }}
+                              style={{ padding: '6px 10px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.3)', borderRadius: '6px', color: '#ff5252', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                            >
+                              🗑️
+                            </button>
+                          </div>
                         </div>
                         
                         {/* Campagnes du client */}
@@ -2213,6 +2306,44 @@ Règles:
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {/* POPUP CONFIRMATION SUPPRESSION CLIENT */}
+              {deleteClientId && (
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
+                  <div style={{ background: '#1a1a2e', borderRadius: '20px', padding: '32px', maxWidth: '450px', width: '90%', border: '1px solid rgba(255,82,82,0.3)' }}>
+                    <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
+                      <h3 style={{ color: '#fff', fontSize: '20px', margin: '0 0 8px' }}>Supprimer ce client ?</h3>
+                      <p style={{ color: '#ff5252', fontSize: '16px', fontWeight: '600', margin: '0 0 8px' }}>{deleteClientName}</p>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Cette action est irréversible. Toutes les données de ce client seront supprimées de Firebase.</p>
+                    </div>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                      <button 
+                        onClick={() => { setDeleteClientId(null); setDeleteClientName(''); }} 
+                        style={{ flex: 1, padding: '14px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}
+                      >
+                        Annuler
+                      </button>
+                      <button 
+                        onClick={async () => {
+                          try {
+                            await db.collection('associations_data').doc(deleteClientId).delete();
+                            alert('✅ Client supprimé avec succès !');
+                            setDeleteClientId(null);
+                            setDeleteClientName('');
+                          } catch (error) {
+                            console.error('Erreur suppression:', error);
+                            alert('Erreur lors de la suppression');
+                          }
+                        }}
+                        style={{ flex: 1, padding: '14px', background: '#ff5252', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}
+                      >
+                        🗑️ Supprimer
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </>
