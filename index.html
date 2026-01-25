@@ -10,6 +10,8 @@
   <!-- Firebase -->
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <!-- html2canvas pour capture d'écran -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script>
     // Firebase Configuration
     const firebaseConfig = {
@@ -150,6 +152,10 @@ function App() {
   const [benchmarkHistory, setBenchmarkHistory] = useState([]);
   const [benchmarkLoading, setBenchmarkLoading] = useState(true);
   const [showBenchmarkDetail, setShowBenchmarkDetail] = useState(null);
+  
+  // Associations enrichies depuis Firebase (données benchmark)
+  const [firebaseAssociations, setFirebaseAssociations] = useState([]);
+  const [firebaseAssosLoading, setFirebaseAssosLoading] = useState(true);
 
   // Charger les benchmarks depuis Firebase au démarrage
   React.useEffect(() => {
@@ -166,6 +172,24 @@ function App() {
       }, (error) => {
         console.error('Erreur Firebase:', error);
         setBenchmarkLoading(false);
+      });
+    return () => unsubscribe();
+  }, []);
+
+  // Charger les associations enrichies depuis Firebase
+  React.useEffect(() => {
+    const unsubscribe = db.collection('associations_data')
+      .orderBy('nom')
+      .onSnapshot((snapshot) => {
+        const assos = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setFirebaseAssociations(assos);
+        setFirebaseAssosLoading(false);
+      }, (error) => {
+        console.error('Erreur Firebase associations:', error);
+        setFirebaseAssosLoading(false);
       });
     return () => unsubscribe();
   }, []);
@@ -340,6 +364,64 @@ Règles:
     setMultiAssosData(updated);
   };
 
+  // Sauvegarder/enrichir une association dans Firebase
+  const saveAssociationData = async (assoData, benchmarkType) => {
+    const nomNormalized = assoData.nom.trim().toLowerCase();
+    
+    try {
+      // Chercher si l'asso existe déjà
+      const existingQuery = await db.collection('associations_data')
+        .where('nomNormalized', '==', nomNormalized)
+        .get();
+      
+      const campaignData = {
+        collecte2024: parseInt(assoData.collecte2024) || 0,
+        collecte2025: parseInt(assoData.collecte2025) || 0,
+        dons2024: parseInt(assoData.dons2024) || 0,
+        dons2025: parseInt(assoData.dons2025) || 0,
+        evolution: assoData.collecte2024 > 0 ? (((parseInt(assoData.collecte2025) || 0) - (parseInt(assoData.collecte2024) || 0)) / (parseInt(assoData.collecte2024) || 1) * 100).toFixed(1) : 0,
+        lastUpdate: new Date().toISOString(),
+        updatedBy: currentUser?.name || 'Anonyme'
+      };
+
+      if (!existingQuery.empty) {
+        // Mise à jour de l'asso existante
+        const docId = existingQuery.docs[0].id;
+        const existingData = existingQuery.docs[0].data();
+        
+        await db.collection('associations_data').doc(docId).update({
+          [`campagnes.${benchmarkType}`]: campaignData,
+          secteur: assoData.secteur || existingData.secteur,
+          lastUpdate: new Date().toISOString()
+        });
+      } else {
+        // Création nouvelle asso
+        await db.collection('associations_data').add({
+          nom: assoData.nom.trim(),
+          nomNormalized: nomNormalized,
+          secteur: assoData.secteur || 'Social',
+          campagnes: {
+            [benchmarkType]: campaignData
+          },
+          createdAt: new Date().toISOString(),
+          lastUpdate: new Date().toISOString(),
+          createdBy: currentUser?.name || 'Anonyme'
+        });
+      }
+    } catch (error) {
+      console.error('Erreur sauvegarde association:', error);
+    }
+  };
+
+  // Sauvegarder toutes les associations d'un benchmark
+  const saveAllBenchmarkAssociations = async (assosData, benchmarkType) => {
+    for (const asso of assosData) {
+      if (asso.nom && asso.nom.trim()) {
+        await saveAssociationData(asso, benchmarkType);
+      }
+    }
+  };
+
   // Sauvegarder un benchmark dans Firebase
   const saveBenchmark = async (benchmarkData) => {
     const newBenchmark = {
@@ -355,6 +437,12 @@ Règles:
     };
     try {
       const docRef = await db.collection('benchmarks').add(newBenchmark);
+      
+      // Sauvegarder aussi les associations enrichies
+      if (benchmarkData.fullAssosData && benchmarkData.type) {
+        await saveAllBenchmarkAssociations(benchmarkData.fullAssosData, benchmarkData.type);
+      }
+      
       return docRef.id;
     } catch (error) {
       console.error('Erreur sauvegarde Firebase:', error);
@@ -387,6 +475,57 @@ Règles:
     setShowForm(false); setEditingAssoc(null);
   };
   const confirmDelete = (id) => { setAssociations(associations.filter(a => a.id !== id)); setDeleteId(null); };
+
+  // Fonction pour copier un bloc en image dans le presse-papier
+  const copyBlockAsImage = async (elementId) => {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    try {
+      const canvas = await html2canvas(element, { 
+        backgroundColor: '#1a1a2e',
+        scale: 2,
+        logging: false
+      });
+      canvas.toBlob(async (blob) => {
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': blob })
+          ]);
+          alert('✅ Image copiée dans le presse-papier !');
+        } catch (err) {
+          // Fallback: télécharger si copie échoue
+          const link = document.createElement('a');
+          link.download = `${elementId}.png`;
+          link.href = canvas.toDataURL();
+          link.click();
+          alert('📥 Image téléchargée (copie non supportée sur ce navigateur)');
+        }
+      });
+    } catch (err) {
+      console.error('Erreur capture:', err);
+      alert('Erreur lors de la capture');
+    }
+  };
+
+  // Fonction pour télécharger un bloc en image PNG
+  const downloadBlockAsImage = async (elementId, filename) => {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    try {
+      const canvas = await html2canvas(element, { 
+        backgroundColor: '#1a1a2e',
+        scale: 2,
+        logging: false
+      });
+      const link = document.createElement('a');
+      link.download = `${filename || elementId}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch (err) {
+      console.error('Erreur capture:', err);
+      alert('Erreur lors de la capture');
+    }
+  };
 
   // LOGIN PAGE
   if (!currentUser) {
@@ -977,54 +1116,67 @@ Règles:
                         {/* LES 3 MOYENNES GLOBALES */}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '32px' }}>
                           {/* Évolution moyenne Collecte */}
-                          <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                              <div style={{ width: '56px', height: '56px', background: 'rgba(0,217,255,0.15)', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px' }}>💰</div>
-                              <div>
-                                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 4px' }}>ÉVOLUTION MOYENNE COLLECTE</p>
-                                <p style={{ color: moyCollecte >= 0 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: 0 }}>{moyCollecte >= 0 ? '+' : ''}{moyCollecte.toFixed(1)}%</p>
+                          <div style={{ position: 'relative' }}>
+                            <div id="kpi-collecte" style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                                <div style={{ width: '56px', height: '56px', background: 'rgba(0,217,255,0.15)', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px' }}>💰</div>
+                                <div>
+                                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 4px' }}>ÉVOLUTION MOYENNE COLLECTE</p>
+                                  <p style={{ color: moyCollecte >= 0 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: 0 }}>{moyCollecte >= 0 ? '+' : ''}{moyCollecte.toFixed(1)}%</p>
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
+                                <div style={{ textAlign: 'center' }}>
+                                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2024</p>
+                                  <p style={{ color: '#00d9ff', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(totalC2024)}</p>
+                                </div>
+                                <div style={{ color: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center' }}>→</div>
+                                <div style={{ textAlign: 'center' }}>
+                                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2025</p>
+                                  <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(totalC2025)}</p>
+                                </div>
                               </div>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
-                              <div style={{ textAlign: 'center' }}>
-                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2024</p>
-                                <p style={{ color: '#00d9ff', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(totalC2024)}</p>
-                              </div>
-                              <div style={{ color: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center' }}>→</div>
-                              <div style={{ textAlign: 'center' }}>
-                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2025</p>
-                                <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(totalC2025)}</p>
-                              </div>
+                            <div style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px' }}>
+                              <button onClick={() => copyBlockAsImage('kpi-collecte')} title="Copier l'image" style={{ width: '28px', height: '28px', background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📋</button>
+                              <button onClick={() => downloadBlockAsImage('kpi-collecte', 'benchmark-collecte')} title="Télécharger l'image" style={{ width: '28px', height: '28px', background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>⬇️</button>
                             </div>
                           </div>
 
                           {/* Évolution moyenne Nombre de dons */}
-                          <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                              <div style={{ width: '56px', height: '56px', background: 'rgba(255,193,7,0.15)', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px' }}>🎁</div>
-                              <div>
-                                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 4px' }}>ÉVOLUTION MOYENNE NB DONS</p>
-                                <p style={{ color: moyDons >= 0 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: 0 }}>{moyDons >= 0 ? '+' : ''}{moyDons.toFixed(1)}%</p>
+                          <div style={{ position: 'relative' }}>
+                            <div id="kpi-dons" style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                                <div style={{ width: '56px', height: '56px', background: 'rgba(255,193,7,0.15)', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px' }}>🎁</div>
+                                <div>
+                                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 4px' }}>ÉVOLUTION MOYENNE NB DONS</p>
+                                  <p style={{ color: moyDons >= 0 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: 0 }}>{moyDons >= 0 ? '+' : ''}{moyDons.toFixed(1)}%</p>
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
+                                <div style={{ textAlign: 'center' }}>
+                                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2024</p>
+                                  <p style={{ color: '#ffc107', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatNumber(totalD2024)} dons</p>
+                                </div>
+                                <div style={{ color: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center' }}>→</div>
+                                <div style={{ textAlign: 'center' }}>
+                                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2025</p>
+                                  <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatNumber(totalD2025)} dons</p>
+                                </div>
                               </div>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
-                              <div style={{ textAlign: 'center' }}>
-                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2024</p>
-                                <p style={{ color: '#ffc107', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatNumber(totalD2024)} dons</p>
-                              </div>
-                              <div style={{ color: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center' }}>→</div>
-                              <div style={{ textAlign: 'center' }}>
-                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Total 2025</p>
-                                <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatNumber(totalD2025)} dons</p>
-                              </div>
+                            <div style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px' }}>
+                              <button onClick={() => copyBlockAsImage('kpi-dons')} title="Copier l'image" style={{ width: '28px', height: '28px', background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📋</button>
+                              <button onClick={() => downloadBlockAsImage('kpi-dons', 'benchmark-dons')} title="Télécharger l'image" style={{ width: '28px', height: '28px', background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>⬇️</button>
                             </div>
                           </div>
 
                           {/* Évolution moyenne Don moyen */}
-                          <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                              <div style={{ width: '56px', height: '56px', background: 'rgba(186,104,200,0.15)', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px' }}>📈</div>
-                              <div>
+                          <div style={{ position: 'relative' }}>
+                            <div id="kpi-donmoyen" style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                                <div style={{ width: '56px', height: '56px', background: 'rgba(186,104,200,0.15)', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px' }}>📈</div>
+                                <div>
                                 <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 4px' }}>ÉVOLUTION MOYENNE DON MOYEN</p>
                                 <p style={{ color: moyDm >= 0 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: 0 }}>{moyDm >= 0 ? '+' : ''}{moyDm.toFixed(1)}%</p>
                               </div>
@@ -1039,6 +1191,11 @@ Règles:
                                 <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>Moy. 2025</p>
                                 <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{totalD2025 > 0 ? Math.round(totalC2025 / totalD2025) : 0} €</p>
                               </div>
+                            </div>
+                            </div>
+                            <div style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px' }}>
+                              <button onClick={() => copyBlockAsImage('kpi-donmoyen')} title="Copier l'image" style={{ width: '28px', height: '28px', background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📋</button>
+                              <button onClick={() => downloadBlockAsImage('kpi-donmoyen', 'benchmark-donmoyen')} title="Télécharger l'image" style={{ width: '28px', height: '28px', background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>⬇️</button>
                             </div>
                           </div>
                         </div>
@@ -1125,9 +1282,10 @@ Règles:
                         moyDons: validD.length > 0 ? validD.reduce((s, e) => s + e.evolDons, 0) / validD.length : 0,
                         moyDm: validDM.length > 0 ? validDM.reduce((s, e) => s + e.evolDm, 0) / validDM.length : 0,
                         secteurs: benchmarkBySecteur,
-                        assos: multiAssosData.map(a => ({ nom: a.nom, secteur: a.secteur }))
+                        assos: multiAssosData.map(a => ({ nom: a.nom, secteur: a.secteur })),
+                        fullAssosData: multiAssosData
                       });
-                      alert('✅ Benchmark sauvegardé !');
+                      alert('✅ Benchmark et associations sauvegardés !');
                     }} style={{ padding: '14px 28px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>💾 Sauvegarder ce benchmark</button>
                   </div>
                 </>
@@ -1274,7 +1432,7 @@ Règles:
                   <div key={assoc.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
                       <div>
-                        <p style={{ fontSize: '15px', fontWeight: '600', margin: '0 0 4px', filter: isAdmin ? 'none' : 'blur(5px)', userSelect: isAdmin ? 'auto' : 'none' }}>{assoc.nom}</p>
+                        <p style={{ fontSize: '15px', fontWeight: '600', margin: '0 0 4px' }}>{assoc.nom}</p>
                         <span style={{ background: 'rgba(0,217,255,0.1)', color: '#00d9ff', padding: '3px 8px', borderRadius: '4px', fontSize: '11px' }}>{assoc.categorie}</span>
                       </div>
                       <div style={{ textAlign: 'right' }}>
@@ -1299,6 +1457,107 @@ Règles:
                     </div>}
                   </div>
                 ))}
+              </div>
+
+              {/* BASE DE DONNÉES ASSOCIATIONS FIREBASE */}
+              <div style={{ marginTop: '40px', paddingTop: '32px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                  <h3 style={{ fontSize: '18px', margin: 0 }}>🗄️ Base de données enrichie</h3>
+                  <span style={{ background: 'rgba(255,152,0,0.15)', color: '#ffb74d', padding: '4px 10px', borderRadius: '6px', fontSize: '10px', fontWeight: '600' }}>🔥 Firebase</span>
+                  <span style={{ background: 'rgba(76,175,80,0.15)', color: '#81c784', padding: '4px 10px', borderRadius: '6px', fontSize: '10px' }}>{firebaseAssociations.length} asso{firebaseAssociations.length > 1 ? 's' : ''}</span>
+                </div>
+                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Données collectées via "Créer mon benchmark" - historique par type de campagne</p>
+
+                {firebaseAssosLoading ? (
+                  <div style={{ textAlign: 'center', padding: '40px', color: 'rgba(255,255,255,0.5)' }}>
+                    <div style={{ width: '24px', height: '24px', border: '2px solid #00d9ff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 12px' }}></div>
+                    Chargement...
+                  </div>
+                ) : firebaseAssociations.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '40px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px dashed rgba(255,255,255,0.1)' }}>
+                    <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '14px', margin: '0 0 8px' }}>Aucune donnée enrichie</p>
+                    <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '12px', margin: 0 }}>Créez un benchmark et sauvegardez-le pour enrichir la base</p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    {firebaseAssociations.map(asso => {
+                      const campagnes = asso.campagnes || {};
+                      const hasCampagnes = Object.keys(campagnes).length > 0;
+                      
+                      return (
+                        <div key={asso.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                            <div>
+                              <p style={{ fontSize: '16px', fontWeight: '600', margin: '0 0 6px' }}>{asso.nom}</p>
+                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                <span style={{ background: 'rgba(0,217,255,0.1)', color: '#00d9ff', padding: '3px 8px', borderRadius: '4px', fontSize: '10px' }}>{asso.secteur}</span>
+                                {Object.keys(campagnes).map(type => (
+                                  <span key={type} style={{ 
+                                    background: type === 'ifi' ? 'rgba(156,39,176,0.15)' : type === 'fa' ? 'rgba(255,152,0,0.15)' : 'rgba(76,175,80,0.15)', 
+                                    color: type === 'ifi' ? '#ce93d8' : type === 'fa' ? '#ffb74d' : '#81c784', 
+                                    padding: '3px 8px', 
+                                    borderRadius: '4px', 
+                                    fontSize: '10px' 
+                                  }}>
+                                    {type === 'ifi' ? 'IFI' : type === 'fa' ? 'FA' : 'Annuelle'}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                            <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '10px', margin: 0 }}>
+                              Màj: {new Date(asso.lastUpdate).toLocaleDateString('fr-FR')}
+                            </p>
+                          </div>
+                          
+                          {hasCampagnes && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                              {Object.entries(campagnes).map(([type, data]) => (
+                                <div key={type} style={{ 
+                                  background: type === 'ifi' ? 'rgba(156,39,176,0.08)' : type === 'fa' ? 'rgba(255,152,0,0.08)' : 'rgba(76,175,80,0.08)', 
+                                  borderRadius: '10px', 
+                                  padding: '14px',
+                                  border: `1px solid ${type === 'ifi' ? 'rgba(156,39,176,0.2)' : type === 'fa' ? 'rgba(255,152,0,0.2)' : 'rgba(76,175,80,0.2)'}`
+                                }}>
+                                  <p style={{ 
+                                    color: type === 'ifi' ? '#ce93d8' : type === 'fa' ? '#ffb74d' : '#81c784', 
+                                    fontSize: '11px', 
+                                    fontWeight: '600', 
+                                    margin: '0 0 10px',
+                                    textTransform: 'uppercase'
+                                  }}>
+                                    {type === 'ifi' ? '🟣 Campagne IFI' : type === 'fa' ? '🟠 Campagne FA' : '🟢 Collecte annuelle'}
+                                  </p>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                                    <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px' }}>Évolution</span>
+                                    <span style={{ 
+                                      color: parseFloat(data.evolution) >= 0 ? '#4caf50' : '#ff5252', 
+                                      fontSize: '18px', 
+                                      fontWeight: '700' 
+                                    }}>
+                                      {parseFloat(data.evolution) >= 0 ? '+' : ''}{data.evolution}%
+                                    </span>
+                                  </div>
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '8px' }}>
+                                    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '6px', padding: '8px', textAlign: 'center' }}>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: '0 0 2px' }}>2024</p>
+                                      <p style={{ color: '#fff', fontSize: '12px', fontWeight: '600', margin: 0 }}>{formatMontant(data.collecte2024)}</p>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: 0 }}>{formatNumber(data.dons2024)} dons</p>
+                                    </div>
+                                    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '6px', padding: '8px', textAlign: 'center' }}>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: '0 0 2px' }}>2025</p>
+                                      <p style={{ color: '#4caf50', fontSize: '12px', fontWeight: '600', margin: 0 }}>{formatMontant(data.collecte2025)}</p>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: 0 }}>{formatNumber(data.dons2025)} dons</p>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </>
           )}
