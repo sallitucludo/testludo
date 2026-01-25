@@ -534,11 +534,19 @@ Règles:
         const yearsFound = Array.from(yearsWithData).sort().join(', ');
         console.log(`✅ ${assosData.length} client(s) extrait(s) - Années détectées: ${yearsFound}`);
       } else {
-        throw new Error('Aucune donnée trouvée dans l\'image');
+        // Aucune donnée trouvée - passer à l'étape 4 avec formulaire vide
+        console.log('Aucune donnée extraite, passage en mode manuel');
+        setAddStatsMultiData([]);
+        setAddStatsMode('image');
+        setAddStatsStep(4);
       }
     } catch (err) {
       console.error('Erreur analyse AddStats:', err);
-      setAddStatsError('Erreur lors de l\'analyse: ' + err.message);
+      setAddStatsError('Erreur lors de l\'analyse: ' + err.message + ' - Vous pouvez saisir manuellement');
+      // Passer quand même à l'étape 4 pour permettre la saisie manuelle
+      setAddStatsMultiData([]);
+      setAddStatsMode('image');
+      setAddStatsStep(4);
     }
     setAddStatsLoading(false);
   };
@@ -2397,7 +2405,7 @@ Règles:
               {/* ÉTAPE 3 : Formulaire de saisie/vérification */}
               {addStatsStep === 4 && (
                 <div style={{ maxWidth: addStatsMultiData.length > 1 ? '900px' : '600px', margin: '0 auto' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
                     <button onClick={() => { setAddStatsStep(3); }} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>← Retour</button>
                     <span style={{ background: addStatsCampagne === 'fa' ? 'rgba(255,152,0,0.2)' : addStatsCampagne === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)', color: addStatsCampagne === 'fa' ? '#ffb74d' : addStatsCampagne === 'ifi' ? '#ce93d8' : '#81c784', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '600' }}>
                       {addStatsCampagne === 'fa' ? '🎄 Fin d\'année' : addStatsCampagne === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
@@ -2405,14 +2413,39 @@ Règles:
                     <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '600' }}>
                       {addStatsPeriode === '2025' ? '📈 2025' : addStatsPeriode === '2024' ? '📊 2024' : addStatsPeriode === '2023' ? '📁 2023' : '📂 2022'}
                     </span>
-                    {addStatsMode === 'image' && <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>📷 {addStatsMultiData.length} client{addStatsMultiData.length > 1 ? 's' : ''} extrait{addStatsMultiData.length > 1 ? 's' : ''}</span>}
-                    {addStatsMode === 'manual' && addStatsMultiData.length > 1 && <span style={{ background: 'rgba(76,175,80,0.2)', color: '#81c784', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>✏️ {addStatsMultiData.length} clients</span>}
+                    {addStatsExtraYears.length > 0 && <span style={{ background: 'rgba(76,175,80,0.2)', color: '#81c784', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>+ {addStatsExtraYears.join(', ')}</span>}
+                    {addStatsMode === 'image' && addStatsMultiData.length > 0 && <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>📷 {addStatsMultiData.length} client{addStatsMultiData.length > 1 ? 's' : ''} extrait{addStatsMultiData.length > 1 ? 's' : ''}</span>}
                   </div>
+
+                  {/* SI 0 CLIENTS - Afficher formulaire vide */}
+                  {addStatsMultiData.length === 0 && (
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '32px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      {addStatsMode === 'image' && (
+                        <div style={{ background: 'rgba(255,152,0,0.1)', borderRadius: '12px', padding: '16px', marginBottom: '24px', border: '1px solid rgba(255,152,0,0.3)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <span style={{ fontSize: '24px' }}>⚠️</span>
+                          <div>
+                            <p style={{ color: '#ffb74d', fontSize: '14px', fontWeight: '600', margin: '0 0 4px' }}>Aucun client détecté automatiquement</p>
+                            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}>Vous pouvez saisir les données manuellement ci-dessous</p>
+                          </div>
+                        </div>
+                      )}
+                      <h2 style={{ fontSize: '22px', marginBottom: '8px', color: '#fff' }}>Saisir les données</h2>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
+                        Campagne {addStatsCampagne === 'fa' ? 'FA' : addStatsCampagne === 'ifi' ? 'IFI' : 'Annuelle'} - {addStatsPeriode}
+                      </p>
+                      <button 
+                        onClick={() => setAddStatsMultiData([{ nom: '', secteur: CATEGORIES[0], clientId: '' }])}
+                        style={{ padding: '14px 28px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '12px', color: '#fff', fontWeight: '600', cursor: 'pointer', fontSize: '15px' }}
+                      >
+                        ➕ Ajouter un client manuellement
+                      </button>
+                    </div>
+                  )}
 
                   {/* MODE SINGLE (1 seul client) */}
                   {addStatsMultiData.length === 1 && (
                     <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '32px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                      <h2 style={{ fontSize: '22px', marginBottom: '8px', color: '#fff' }}>{addStatsMode === 'image' ? 'Vérifiez les données' : 'Saisir les données'}</h2>
+                      <h2 style={{ fontSize: '22px', marginBottom: '8px', color: '#fff' }}>{addStatsMode === 'image' ? 'Vérifiez les données extraites' : 'Saisir les données'}</h2>
                       <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
                         Campagne {addStatsCampagne === 'fa' ? 'FA' : addStatsCampagne === 'ifi' ? 'IFI' : 'Annuelle'} - {addStatsPeriode === '2025vs2024' ? '2025 vs 2024' : addStatsPeriode}
                         {addStatsExtraYears.length > 0 && ` + ${addStatsExtraYears.join(', ')}`}
