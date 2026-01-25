@@ -1884,7 +1884,27 @@ Règles:
                     </div>
                   </div>
               {(() => {
-                const graphAssociations = associations.filter(a => {
+                // Transformer les données Firebase en format compatible
+                const firebaseToAssociations = [];
+                firebaseAssociations.forEach(asso => {
+                  const campagnes = asso.campagnes || {};
+                  Object.entries(campagnes).forEach(([type, data]) => {
+                    // Mapper les types: 'ifi' -> 'ifi', 'fa' -> 'fin_annee', 'annuelle' -> 'annuelle'
+                    const mappedType = type === 'fa' ? 'fin_annee' : type;
+                    firebaseToAssociations.push({
+                      id: `${asso.id}-${type}`,
+                      nom: asso.nom,
+                      categorie: asso.secteur,
+                      typeCollecte: mappedType,
+                      collecte2024: data.collecte2024 || 0,
+                      collecte2025: data.collecte2025 || 0,
+                      dons2024: data.dons2024 || 0,
+                      dons2025: data.dons2025 || 0
+                    });
+                  });
+                });
+                
+                const graphAssociations = firebaseToAssociations.filter(a => {
                   if (a.typeCollecte !== graphFilterType) return false;
                   if (graphFilterMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
                   if (graphFilterMontant === 'plus_1m' && a.collecte2024 < 1000000) return false;
