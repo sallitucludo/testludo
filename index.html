@@ -122,8 +122,6 @@ function App() {
   const [filterCategorie, setFilterCategorie] = useState('all');
   const [searchClient, setSearchClient] = useState('');
   const [evolComparison, setEvolComparison] = useState({}); // { 'clientId_campagneType': { from: '2023', to: '2024' } }
-  const [showUpdateConfirm, setShowUpdateConfirm] = useState(false); // Modal confirmation mise à jour
-  const [updateConfirmData, setUpdateConfirmData] = useState(null); // Données pour la confirmation
   const [deleteId, setDeleteId] = useState(null);
   const [deleteClientId, setDeleteClientId] = useState(null);
   const [deleteClientName, setDeleteClientName] = useState('');
@@ -2235,32 +2233,16 @@ Règles:
                             setAddStatsConfirmName(asso.nom.trim());
                             setAddStatsShowConfirm(true);
                           } else {
-                            // Vérifier si des données existent déjà pour les années qu'on veut modifier
-                            const existingCampagne = existingClient.campagnes?.[addStatsCampagne] || {};
-                            const yearsToUpdate = Object.keys(campagneData).filter(k => k.startsWith('collecte') || k.startsWith('dons'));
-                            const conflictingYears = yearsToUpdate.filter(k => existingCampagne[k] && existingCampagne[k] > 0);
-                            
-                            if (conflictingYears.length > 0) {
-                              // Il y a des données existantes - demander confirmation
-                              setUpdateConfirmData({
-                                client: existingClient,
-                                campagneType: addStatsCampagne,
-                                existingData: existingCampagne,
-                                newData: campagneData,
-                                conflictingYears: [...new Set(conflictingYears.map(k => k.replace('collecte', '').replace('dons', '')))]
-                              });
-                              setShowUpdateConfirm(true);
-                            } else {
-                              // Pas de conflit - sauvegarder directement
-                              setAddStatsSaving(true);
-                              try {
-                                const mergedCampagneData = { ...existingCampagne, ...campagneData };
-                                await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
-                                alert('✅ Données ajoutées !');
-                                setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
-                              } catch (error) { alert('Erreur: ' + error.message); }
-                              setAddStatsSaving(false);
-                            }
+                            setAddStatsSaving(true);
+                            try {
+                              // Fusionner avec les données existantes de la campagne
+                              const existingCampagne = existingClient.campagnes?.[addStatsCampagne] || {};
+                              const mergedCampagneData = { ...existingCampagne, ...campagneData };
+                              await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
+                              alert('✅ Données mises à jour !');
+                              setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
+                            } catch (error) { alert('Erreur: ' + error.message); }
+                            setAddStatsSaving(false);
                           }
                         }}
                         disabled={addStatsSaving}
@@ -2358,91 +2340,6 @@ Règles:
                       </button>
                     </div>
                   )}
-                </div>
-              )}
-
-              {/* POPUP CONFIRMATION MISE À JOUR DONNÉES EXISTANTES */}
-              {showUpdateConfirm && updateConfirmData && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px', overflow: 'auto' }}>
-                  <div style={{ background: '#1a1a2e', borderRadius: '20px', padding: '32px', maxWidth: '650px', width: '100%', border: '1px solid rgba(255,152,0,0.3)', maxHeight: '90vh', overflow: 'auto' }}>
-                    <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
-                      <h3 style={{ color: '#ffb74d', fontSize: '20px', margin: '0 0 8px' }}>
-                        Données existantes détectées
-                      </h3>
-                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px', margin: 0 }}>
-                        <strong>{updateConfirmData.client.nom}</strong> a déjà des données pour {updateConfirmData.conflictingYears.join(', ')}
-                      </p>
-                    </div>
-
-                    <div style={{ background: 'rgba(255,152,0,0.1)', borderRadius: '12px', padding: '20px', marginBottom: '20px', border: '1px solid rgba(255,152,0,0.2)' }}>
-                      <p style={{ color: '#ffb74d', fontSize: '13px', fontWeight: '600', margin: '0 0 16px' }}>📊 Comparaison des données :</p>
-                      
-                      <div style={{ display: 'grid', gap: '12px' }}>
-                        {updateConfirmData.conflictingYears.map(year => (
-                          <div key={year} style={{ display: 'grid', gridTemplateColumns: '80px 1fr 1fr', gap: '12px', alignItems: 'center' }}>
-                            <span style={{ color: '#fff', fontWeight: '600', fontSize: '14px' }}>{year}</span>
-                            <div style={{ background: 'rgba(255,82,82,0.15)', borderRadius: '8px', padding: '10px', border: '1px solid rgba(255,82,82,0.3)' }}>
-                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>ACTUEL</p>
-                              <p style={{ color: '#ff5252', fontSize: '14px', fontWeight: '600', margin: 0 }}>
-                                {formatMontant(updateConfirmData.existingData[`collecte${year}`] || 0)}
-                              </p>
-                              {updateConfirmData.existingData[`dons${year}`] > 0 && (
-                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '4px 0 0' }}>
-                                  {formatNumber(updateConfirmData.existingData[`dons${year}`])} dons
-                                </p>
-                              )}
-                            </div>
-                            <div style={{ background: 'rgba(76,175,80,0.15)', borderRadius: '8px', padding: '10px', border: '1px solid rgba(76,175,80,0.3)' }}>
-                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>NOUVEAU</p>
-                              <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>
-                                {formatMontant(updateConfirmData.newData[`collecte${year}`] || 0)}
-                              </p>
-                              {updateConfirmData.newData[`dons${year}`] > 0 && (
-                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '4px 0 0' }}>
-                                  {formatNumber(updateConfirmData.newData[`dons${year}`])} dons
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', textAlign: 'center', marginBottom: '24px' }}>
-                      Voulez-vous remplacer les données existantes par les nouvelles ?
-                    </p>
-
-                    <div style={{ display: 'flex', gap: '12px' }}>
-                      <button 
-                        onClick={() => { setShowUpdateConfirm(false); setUpdateConfirmData(null); }}
-                        style={{ flex: 1, padding: '14px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}
-                      >
-                        ❌ Annuler
-                      </button>
-                      <button 
-                        onClick={async () => {
-                          setAddStatsSaving(true);
-                          try {
-                            const mergedCampagneData = { ...updateConfirmData.existingData, ...updateConfirmData.newData };
-                            await db.collection('associations_data').doc(updateConfirmData.client.id).update({ 
-                              [`campagnes.${updateConfirmData.campagneType}`]: mergedCampagneData, 
-                              lastUpdate: new Date().toISOString() 
-                            });
-                            alert('✅ Données mises à jour !');
-                            setShowUpdateConfirm(false); 
-                            setUpdateConfirmData(null);
-                            setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
-                          } catch (error) { alert('Erreur: ' + error.message); }
-                          setAddStatsSaving(false);
-                        }}
-                        disabled={addStatsSaving}
-                        style={{ flex: 2, padding: '14px', background: 'linear-gradient(135deg, #ff9800, #f57c00)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                      >
-                        {addStatsSaving ? 'Mise à jour...' : '✅ Confirmer et remplacer'}
-                      </button>
-                    </div>
-                  </div>
                 </div>
               )}
 
