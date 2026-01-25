@@ -2261,17 +2261,82 @@ Règles:
                         {addStatsExtraYears.length > 0 && ` + ${addStatsExtraYears.join(', ')}`}
                       </p>
 
-                      <div style={{ marginBottom: '20px' }}>
-                        <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Nom du client *</label>
-                        <input type="text" value={addStatsMultiData[0]?.nom || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], nom: e.target.value}])} placeholder="Ex: Fondation de France" style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', outline: 'none' }} />
-                      </div>
-
+                      {/* Sélection du client */}
                       <div style={{ marginBottom: '24px' }}>
-                        <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Secteur *</label>
-                        <select value={addStatsMultiData[0]?.secteur || CATEGORIES[0]} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], secteur: e.target.value}])} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', cursor: 'pointer' }}>
-                          {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                        <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Client *</label>
+                        <select 
+                          value={addStatsMultiData[0]?.clientId || ''} 
+                          onChange={(e) => {
+                            const selectedId = e.target.value;
+                            if (selectedId === '__new__') {
+                              setAddStatsMultiData([{...addStatsMultiData[0], clientId: '__new__', nom: '', secteur: CATEGORIES[0], isNewClient: true}]);
+                            } else if (selectedId) {
+                              const client = firebaseAssociations.find(a => a.id === selectedId);
+                              setAddStatsMultiData([{...addStatsMultiData[0], clientId: selectedId, nom: client?.nom || '', secteur: client?.secteur || CATEGORIES[0], isNewClient: false}]);
+                            } else {
+                              setAddStatsMultiData([{...addStatsMultiData[0], clientId: '', nom: '', secteur: CATEGORIES[0], isNewClient: false}]);
+                            }
+                          }} 
+                          style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', cursor: 'pointer' }}
+                        >
+                          <option value="">-- Sélectionner un client --</option>
+                          {firebaseAssociations.map(a => <option key={a.id} value={a.id}>{a.nom} ({a.secteur})</option>)}
+                          <option value="__new__">➕ Ajouter un nouveau client...</option>
                         </select>
                       </div>
+
+                      {/* Affichage si client existant sélectionné */}
+                      {addStatsMultiData[0]?.clientId && addStatsMultiData[0]?.clientId !== '__new__' && (
+                        <div style={{ background: 'rgba(0,217,255,0.05)', borderRadius: '12px', padding: '16px', marginBottom: '24px', border: '1px solid rgba(0,217,255,0.2)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <span style={{ fontSize: '24px' }}>🏢</span>
+                          <div>
+                            <p style={{ color: '#00d9ff', fontSize: '16px', fontWeight: '600', margin: '0 0 4px' }}>{addStatsMultiData[0]?.nom}</p>
+                            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', margin: 0 }}>{addStatsMultiData[0]?.secteur}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Formulaire nouveau client */}
+                      {addStatsMultiData[0]?.clientId === '__new__' && (
+                        <div style={{ background: 'linear-gradient(135deg, rgba(255,193,7,0.1) 0%, rgba(255,152,0,0.05) 100%)', borderRadius: '16px', padding: '24px', marginBottom: '24px', border: '2px solid rgba(255,193,7,0.3)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                            <span style={{ fontSize: '28px' }}>🆕</span>
+                            <div>
+                              <h4 style={{ color: '#ffc107', fontSize: '16px', fontWeight: '700', margin: '0 0 4px' }}>Nouveau client détecté</h4>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', margin: 0 }}>Ce client sera ajouté à la base de données</p>
+                            </div>
+                          </div>
+                          
+                          <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Nom du nouveau client *</label>
+                            <input 
+                              type="text" 
+                              value={addStatsMultiData[0]?.nom || ''} 
+                              onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], nom: e.target.value}])} 
+                              placeholder="Ex: Fondation de France" 
+                              style={{ width: '100%', padding: '14px 16px', background: 'rgba(0,0,0,0.2)', border: '2px solid rgba(255,193,7,0.3)', borderRadius: '10px', color: '#fff', fontSize: '15px', outline: 'none' }} 
+                            />
+                          </div>
+
+                          <div>
+                            <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Secteur *</label>
+                            <select 
+                              value={addStatsMultiData[0]?.secteur || CATEGORIES[0]} 
+                              onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], secteur: e.target.value}])} 
+                              style={{ width: '100%', padding: '14px 16px', background: 'rgba(0,0,0,0.2)', border: '2px solid rgba(255,193,7,0.3)', borderRadius: '10px', color: '#fff', fontSize: '15px', cursor: 'pointer' }}
+                            >
+                              {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                            </select>
+                          </div>
+                          
+                          <div style={{ marginTop: '16px', padding: '12px', background: 'rgba(255,193,7,0.1)', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <span style={{ fontSize: '16px' }}>⚠️</span>
+                            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '12px', margin: 0 }}>
+                              Vérifiez bien que ce client n'existe pas déjà dans la liste avant de l'ajouter.
+                            </p>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Champs dynamiques selon la période */}
                       
@@ -2582,14 +2647,53 @@ Règles:
                       </p>
 
                       {addStatsMultiData.map((asso, index) => (
-                        <div key={asso.id} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                        <div key={asso.id || index} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: asso.isNewClient ? '2px solid rgba(255,193,7,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                            <span style={{ background: addStatsMode === 'image' ? 'linear-gradient(135deg, #00d9ff, #0099ff)' : 'linear-gradient(135deg, #4caf50, #8bc34a)', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: '700', color: '#fff' }}>{index + 1}</span>
-                            <input type="text" placeholder="Nom du client" value={asso.nom} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].nom = e.target.value; setAddStatsMultiData(newData); }} style={{ flex: 1, minWidth: '180px', padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} />
-                            <select value={asso.secteur} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].secteur = e.target.value; setAddStatsMultiData(newData); }} style={{ padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer' }}>
-                              {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                            <span style={{ background: asso.isNewClient ? 'linear-gradient(135deg, #ffc107, #ff9800)' : addStatsMode === 'image' ? 'linear-gradient(135deg, #00d9ff, #0099ff)' : 'linear-gradient(135deg, #4caf50, #8bc34a)', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: '700', color: '#fff' }}>{asso.isNewClient ? '🆕' : index + 1}</span>
+                            
+                            <select 
+                              value={asso.clientId || ''} 
+                              onChange={(e) => { 
+                                const newData = [...addStatsMultiData]; 
+                                const selectedId = e.target.value;
+                                if (selectedId === '__new__') {
+                                  newData[index] = {...newData[index], clientId: '__new__', nom: '', secteur: CATEGORIES[0], isNewClient: true};
+                                } else if (selectedId) {
+                                  const client = firebaseAssociations.find(a => a.id === selectedId);
+                                  newData[index] = {...newData[index], clientId: selectedId, nom: client?.nom || '', secteur: client?.secteur || CATEGORIES[0], isNewClient: false};
+                                } else {
+                                  newData[index] = {...newData[index], clientId: '', nom: '', secteur: CATEGORIES[0], isNewClient: false};
+                                }
+                                setAddStatsMultiData(newData); 
+                              }} 
+                              style={{ flex: 1, minWidth: '200px', padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: asso.isNewClient ? '2px solid rgba(255,193,7,0.3)' : '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}
+                            >
+                              <option value="">-- Sélectionner --</option>
+                              {firebaseAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                              <option value="__new__">➕ Nouveau client...</option>
                             </select>
+                            
+                            {asso.isNewClient && (
+                              <>
+                                <input type="text" placeholder="Nom du nouveau client" value={asso.nom || ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].nom = e.target.value; setAddStatsMultiData(newData); }} style={{ flex: 1, minWidth: '180px', padding: '12px 14px', background: 'rgba(255,193,7,0.1)', border: '2px solid rgba(255,193,7,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} />
+                                <select value={asso.secteur || CATEGORIES[0]} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].secteur = e.target.value; setAddStatsMultiData(newData); }} style={{ padding: '12px 14px', background: 'rgba(255,193,7,0.1)', border: '2px solid rgba(255,193,7,0.3)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer' }}>
+                                  {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                                </select>
+                              </>
+                            )}
+                            
+                            {!asso.isNewClient && asso.clientId && asso.clientId !== '__new__' && (
+                              <span style={{ background: 'rgba(0,217,255,0.1)', color: '#00d9ff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px' }}>{asso.secteur}</span>
+                            )}
                           </div>
+                          
+                          {asso.isNewClient && (
+                            <div style={{ background: 'rgba(255,193,7,0.05)', borderRadius: '8px', padding: '10px 12px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span>⚠️</span>
+                              <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: 0 }}>Ce nouveau client sera créé dans la base de données</p>
+                            </div>
+                          )}
+                          
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
                             <div>
                               <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024 *</label>
@@ -2613,27 +2717,16 @@ Règles:
 
                       <button 
                         onClick={async () => {
-                          const validAssos = addStatsMultiData.filter(a => a.nom?.trim() && a.collecte2024 && a.collecte2025);
-                          if (validAssos.length === 0) { alert('Veuillez remplir au moins un client avec nom et collectes'); return; }
+                          const validAssos = addStatsMultiData.filter(a => (a.clientId && a.clientId !== '__new__') || (a.isNewClient && a.nom?.trim()));
+                          if (validAssos.length === 0) { alert('Veuillez sélectionner au moins un client'); return; }
                           
-                          // Identifier les nouveaux clients
-                          const newClients = [];
-                          const existingClients = [];
-                          
-                          for (const asso of validAssos) {
-                            const nomNormalized = asso.nom.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-                            const existingClient = firebaseAssociations.find(a => a.nomNormalized === nomNormalized || a.nom.toLowerCase() === asso.nom.trim().toLowerCase());
-                            
-                            if (existingClient) {
-                              existingClients.push({ ...asso, existingId: existingClient.id });
-                            } else {
-                              newClients.push({ ...asso, confirmedName: asso.nom.trim() });
-                            }
-                          }
+                          // Séparer les clients existants et les nouveaux
+                          const newClients = validAssos.filter(a => a.isNewClient && a.nom?.trim());
+                          const existingClients = validAssos.filter(a => a.clientId && a.clientId !== '__new__' && !a.isNewClient).map(a => ({ ...a, existingId: a.clientId }));
                           
                           // S'il y a des nouveaux clients, demander confirmation
                           if (newClients.length > 0) {
-                            setAddStatsPendingData({ newClients, existingClients });
+                            setAddStatsPendingData({ newClients: newClients.map(a => ({ ...a, confirmedName: a.nom.trim() })), existingClients });
                             setAddStatsShowConfirm(true);
                           } else {
                             // Que des clients existants, sauvegarder directement
