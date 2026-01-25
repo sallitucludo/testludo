@@ -650,7 +650,7 @@ Règles:
                     <label style={{ display: 'block', color: '#00d9ff', fontSize: '14px', fontWeight: '600', marginBottom: '12px' }}>📊 Type de benchmark *</label>
                     <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                       {[
-                        { id: 'ifi', label: 'Campagne IFI', desc: '2026 vs 2025' },
+                        { id: 'ifi', label: 'Campagne IFI', desc: '2025 vs 2024' },
                         { id: 'fa', label: 'Campagne FA', desc: '2025 vs 2024' },
                         { id: 'annuelle', label: 'Collecte annuelle', desc: '2025 vs 2024' }
                       ].map(type => (
@@ -1869,7 +1869,28 @@ Règles:
                 <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '48px', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
                   <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>👆 Sélectionnez un client pour voir ses projections</p>
                 </div>
-              ) : !projectionLaunched ? (
+              ) : (() => {
+                const selectedClient = associations.find(a => a.id === parseInt(projectionClientId));
+                const hasData = selectedClient && selectedClient.typeCollecte === projectionType && selectedClient.collecte2024 > 0;
+                
+                if (!hasData) {
+                  return (
+                    <div style={{ background: 'rgba(255,152,0,0.1)', borderRadius: '16px', padding: '48px', border: '1px solid rgba(255,152,0,0.3)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '56px', marginBottom: '20px' }}>⚠️</div>
+                      <h3 style={{ color: '#ffb74d', fontSize: '18px', marginBottom: '12px' }}>Pas de données disponibles</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '16px' }}>
+                        <strong style={{ color: '#00d9ff' }}>{selectedClient?.nom}</strong> n'a pas de données pour le type 
+                        <strong style={{ color: '#ba68c8' }}> {projectionType === 'ifi' ? 'IFI' : projectionType === 'fin_annee' ? 'FA' : 'Annuelle'}</strong>
+                      </p>
+                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>
+                        Type de campagne du client : <strong>{selectedClient?.typeCollecte === 'ifi' ? 'IFI' : selectedClient?.typeCollecte === 'fin_annee' ? 'FA' : 'Annuelle'}</strong>
+                      </p>
+                    </div>
+                  );
+                }
+                
+                if (!projectionLaunched) {
+                  return (
                 <div style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.1) 0%, rgba(103,58,183,0.1) 100%)', borderRadius: '20px', padding: '60px 40px', border: '1px solid rgba(156,39,176,0.2)', textAlign: 'center' }}>
                   {projectionLoading ? (
                     <>
@@ -1923,7 +1944,10 @@ Règles:
                     </>
                   )}
                 </div>
-              ) : (() => {
+                  );
+                }
+                
+                // projectionLaunched est true, on affiche les résultats
                 const client = associations.find(a => a.id === parseInt(projectionClientId));
                 if (!client) return null;
                 
