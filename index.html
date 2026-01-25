@@ -150,7 +150,7 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: 'claude-sonnet-4-20250514',
-          max_tokens: 1000,
+          max_tokens: 4000,
           messages: [{
             role: 'user',
             content: [
@@ -160,18 +160,28 @@ function App() {
               },
               {
                 type: 'text',
-                text: `Analyse ce tableau de données de collecte/fundraising. Extrais les informations suivantes au format JSON strict (sans markdown, sans backticks, juste le JSON) :
-{
-  "nom": "nom de l'association si visible",
-  "categorie": "catégorie si visible (Médical, Social, Enfance, Catholique, Aide internationale, Animaux, Environnement, Culture, Education, Recherche)",
-  "collecte2024": nombre (montant collecté année précédente en euros, sans espaces ni symboles),
-  "collecte2025": nombre (montant collecté année en cours en euros),
-  "dons2024": nombre (nombre de dons année précédente),
-  "dons2025": nombre (nombre de dons année en cours),
-  "donMoyen2024": nombre (don moyen année précédente si visible),
-  "donMoyen2025": nombre (don moyen année en cours si visible)
-}
-Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce que tu vois (ex: si c'est 2023 vs 2024, utilise quand même collecte2024/collecte2025). Réponds UNIQUEMENT avec le JSON, rien d'autre.`
+                text: `Analyse ce tableau de données de collecte/fundraising. 
+
+IMPORTANT: Ce tableau contient PLUSIEURS associations/clients. Extrais TOUTES les lignes qui ont des données valides (ignore les lignes avec #DIV/0! ou sans données).
+
+Retourne un tableau JSON avec TOUTES les associations trouvées. Format STRICT (sans markdown, sans backticks, juste le JSON):
+
+[
+  {
+    "nom": "nom du client",
+    "secteur": "secteur/catégorie (ex: Medical & medical -> Médical et secourisme, Social, Aide internationale, Enfance, Protection animale, Catholique)",
+    "collecte2024": nombre entier (colonne Collecte brute HT 2024, sans espaces ni €),
+    "collecte2025": nombre entier (colonne Collecte brute HT 2025),
+    "dons2024": nombre entier (colonne Nbre de dons 2024),
+    "dons2025": nombre entier (colonne Nbre de dons 2025)
+  }
+]
+
+Règles:
+- Ignore les lignes avec #DIV/0! ou sans montants valides
+- Convertis les montants en nombres entiers (1 534 669,00 € -> 1534669)
+- Convertis les secteurs en français standard
+- Retourne UNIQUEMENT le tableau JSON, rien d'autre`
               }
             ]
           }]
@@ -179,25 +189,48 @@ Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce q
       });
       
       const data = await response.json();
+      
+      if (data.error) {
+        throw new Error(data.error.message || 'Erreur API');
+      }
+      
       const text = data.content?.[0]?.text || '';
+      console.log('Réponse API:', text);
       
       // Parse le JSON
       const cleanJson = text.replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(cleanJson);
       
-      setImportedData({
-        nom: parsed.nom || 'Mon association',
-        categorie: parsed.categorie || 'Social',
-        collecte2024: parsed.collecte2024 || 0,
-        collecte2025: parsed.collecte2025 || 0,
-        dons2024: parsed.dons2024 || 0,
-        dons2025: parsed.dons2025 || 0
-      });
-      setImportMode('image');
-      setImportStep(2);
+      // Si c'est un tableau (multi-assos)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const assosData = parsed.map((a, i) => ({
+          id: i,
+          nom: a.nom || `Association ${i+1}`,
+          secteur: a.secteur || 'Social',
+          collecte2024: String(a.collecte2024 || 0),
+          collecte2025: String(a.collecte2025 || 0),
+          dons2024: String(a.dons2024 || 0),
+          dons2025: String(a.dons2025 || 0)
+        }));
+        setMultiAssosData(assosData);
+        setImportMode('manual'); // On utilise le mode manual pour afficher le formulaire de vérification
+        setImportStep(2);
+      } else {
+        // Si c'est un objet simple (1 asso)
+        setImportedData({
+          nom: parsed.nom || 'Mon association',
+          categorie: parsed.secteur || parsed.categorie || 'Social',
+          collecte2024: parsed.collecte2024 || 0,
+          collecte2025: parsed.collecte2025 || 0,
+          dons2024: parsed.dons2024 || 0,
+          dons2025: parsed.dons2025 || 0
+        });
+        setImportMode('image');
+        setImportStep(2);
+      }
     } catch (err) {
-      console.error(err);
-      setImportError('Erreur lors de l\'analyse. Vérifiez l\'image ou saisissez les données manuellement.');
+      console.error('Erreur analyse:', err);
+      setImportError('Erreur lors de l\'analyse: ' + err.message + '. Vérifiez l\'image ou utilisez la saisie manuelle.');
     }
     setImportLoading(false);
   };
@@ -229,7 +262,7 @@ Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce q
   const initManualAssos = (count) => {
     const assos = [];
     for (let i = 0; i < count; i++) {
-      assos.push({ id: i, nom: '', collecte2024: '', collecte2025: '', dons2024: '', dons2025: '' });
+      assos.push({ id: i, nom: '', secteur: 'Social', collecte2024: '', collecte2025: '', dons2024: '', dons2025: '' });
     }
     setMultiAssosData(assos);
     setImportMode('manual');
@@ -604,15 +637,22 @@ Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce q
                   
                   {multiAssosData.map((asso, index) => (
                     <div key={asso.id} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
                         <span style={{ background: 'linear-gradient(135deg, #00d9ff, #0099ff)', width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: '700' }}>{index + 1}</span>
                         <input 
                           type="text" 
                           placeholder="Nom de l'association" 
                           value={asso.nom} 
                           onChange={(e) => updateAssoData(index, 'nom', e.target.value)}
-                          style={{ flex: 1, padding: '10px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} 
+                          style={{ flex: 1, minWidth: '150px', padding: '10px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} 
                         />
+                        <select 
+                          value={asso.secteur} 
+                          onChange={(e) => updateAssoData(index, 'secteur', e.target.value)}
+                          style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer' }}
+                        >
+                          {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                        </select>
                       </div>
                       
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px' }}>
@@ -726,10 +766,10 @@ Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce q
                       const dm2024 = d2024 > 0 ? c2024 / d2024 : 0;
                       const dm2025 = d2025 > 0 ? c2025 / d2025 : 0;
                       const evolDm = dm2024 > 0 ? ((dm2025 - dm2024) / dm2024 * 100) : null;
-                      return { evolCollecte, evolDons, evolDm };
+                      return { ...asso, evolCollecte, evolDons, evolDm };
                     });
 
-                    // Calcul des moyennes (en ignorant les null)
+                    // Calcul des moyennes globales (en ignorant les null)
                     const validCollecte = evolutions.filter(e => e.evolCollecte !== null);
                     const validDons = evolutions.filter(e => e.evolDons !== null);
                     const validDm = evolutions.filter(e => e.evolDm !== null);
@@ -738,21 +778,38 @@ Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce q
                     const moyDons = validDons.length > 0 ? validDons.reduce((s, e) => s + e.evolDons, 0) / validDons.length : 0;
                     const moyDm = validDm.length > 0 ? validDm.reduce((s, e) => s + e.evolDm, 0) / validDm.length : 0;
 
-                    // Totaux
+                    // Totaux globaux
                     const totalC2024 = multiAssosData.reduce((s, a) => s + (parseInt(a.collecte2024) || 0), 0);
                     const totalC2025 = multiAssosData.reduce((s, a) => s + (parseInt(a.collecte2025) || 0), 0);
                     const totalD2024 = multiAssosData.reduce((s, a) => s + (parseInt(a.dons2024) || 0), 0);
                     const totalD2025 = multiAssosData.reduce((s, a) => s + (parseInt(a.dons2025) || 0), 0);
 
+                    // Benchmark par secteur
+                    const secteurs = [...new Set(multiAssosData.map(a => a.secteur))];
+                    const benchmarkBySecteur = secteurs.map(secteur => {
+                      const assosInSecteur = evolutions.filter(a => a.secteur === secteur);
+                      const validC = assosInSecteur.filter(e => e.evolCollecte !== null);
+                      const validD = assosInSecteur.filter(e => e.evolDons !== null);
+                      const validDM = assosInSecteur.filter(e => e.evolDm !== null);
+                      return {
+                        secteur,
+                        count: assosInSecteur.length,
+                        moyCollecte: validC.length > 0 ? validC.reduce((s, e) => s + e.evolCollecte, 0) / validC.length : 0,
+                        moyDons: validD.length > 0 ? validD.reduce((s, e) => s + e.evolDons, 0) / validD.length : 0,
+                        moyDm: validDM.length > 0 ? validDM.reduce((s, e) => s + e.evolDm, 0) / validDM.length : 0
+                      };
+                    });
+
                     return (
                       <>
+                        {/* BENCHMARK GLOBAL */}
                         <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1), rgba(0,153,255,0.05))', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
                           <h3 style={{ fontSize: '20px', margin: '0 0 8px' }}>📊 Benchmark global</h3>
                           <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Moyenne calculée sur {multiAssosData.length} association{multiAssosData.length > 1 ? 's' : ''}</p>
                         </div>
 
-                        {/* LES 3 MOYENNES */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+                        {/* LES 3 MOYENNES GLOBALES */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '32px' }}>
                           {/* Évolution moyenne Collecte */}
                           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
@@ -819,6 +876,45 @@ Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce q
                             </div>
                           </div>
                         </div>
+
+                        {/* BENCHMARK PAR SECTEUR */}
+                        {secteurs.length > 1 && (
+                          <>
+                            <div style={{ background: 'linear-gradient(135deg, rgba(255,193,7,0.1), rgba(255,152,0,0.05))', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,193,7,0.2)', marginBottom: '24px' }}>
+                              <h3 style={{ fontSize: '20px', margin: '0 0 8px', color: '#ffc107' }}>📂 Benchmark par secteur</h3>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>{secteurs.length} secteurs identifiés</p>
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
+                              {benchmarkBySecteur.sort((a, b) => b.moyCollecte - a.moyCollecte).map((s, i) => (
+                                <div key={s.secteur} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                      <span style={{ background: 'rgba(255,193,7,0.15)', color: '#ffc107', width: '28px', height: '28px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: '700' }}>{i + 1}</span>
+                                      <h4 style={{ fontSize: '16px', margin: 0 }}>{s.secteur}</h4>
+                                    </div>
+                                    <span style={{ background: 'rgba(255,255,255,0.1)', padding: '4px 10px', borderRadius: '12px', fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>{s.count} asso{s.count > 1 ? 's' : ''}</span>
+                                  </div>
+                                  
+                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
+                                    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>💰 Collecte</p>
+                                      <p style={{ color: s.moyCollecte >= 0 ? '#4caf50' : '#ff5252', fontSize: '20px', fontWeight: '700', margin: 0 }}>{s.moyCollecte >= 0 ? '+' : ''}{s.moyCollecte.toFixed(1)}%</p>
+                                    </div>
+                                    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>🎁 Nb dons</p>
+                                      <p style={{ color: s.moyDons >= 0 ? '#4caf50' : '#ff5252', fontSize: '20px', fontWeight: '700', margin: 0 }}>{s.moyDons >= 0 ? '+' : ''}{s.moyDons.toFixed(1)}%</p>
+                                    </div>
+                                    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>📈 Don moy.</p>
+                                      <p style={{ color: s.moyDm >= 0 ? '#4caf50' : '#ff5252', fontSize: '20px', fontWeight: '700', margin: 0 }}>{s.moyDm >= 0 ? '+' : ''}{s.moyDm.toFixed(1)}%</p>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </>
+                        )}
                       </>
                     );
                   })()}
