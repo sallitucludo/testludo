@@ -358,7 +358,7 @@ Règles:
         }));
         setMultiAssosData(assosData);
         setImportMode('manual'); // On utilise le mode manual pour afficher le formulaire de vérification
-        setImportStep(3);
+        setImportStep(2);
       } else {
         // Si c'est un objet simple (1 asso)
         setImportedData({
@@ -370,7 +370,7 @@ Règles:
           dons2025: parsed.dons2025 || 0
         });
         setImportMode('image');
-        setImportStep(3);
+        setImportStep(2);
       }
     } catch (err) {
       console.error('Erreur analyse:', err);
@@ -411,7 +411,7 @@ Règles:
     }
     setMultiAssosData(assos);
     setImportMode('manual');
-    setImportStep(3);
+    setImportStep(2);
   };
 
   const updateAssoData = (index, field, value) => {
@@ -1051,9 +1051,12 @@ Règles:
 
           {activeTab === 'import' && (
             <>
+              <h2 style={{ fontSize: '24px', marginBottom: '8px' }}>📸 Créer mon benchmark</h2>
+              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '24px' }}>Importez vos données et générez un benchmark automatiquement</p>
+              
               {/* ÉTAPES */}
               <div style={{ display: 'flex', gap: '8px', marginBottom: '32px' }}>
-                {[{ step: 1, label: 'Type campagne' }, { step: 2, label: 'Méthode' }, { step: 3, label: 'Saisie' }, { step: 4, label: 'Benchmark' }].map(s => (
+                {[{ step: 1, label: 'Choix méthode' }, { step: 2, label: 'Saisie données' }, { step: 3, label: 'Benchmark' }].map(s => (
                   <div key={s.step} style={{ flex: 1, textAlign: 'center' }}>
                     <div style={{ 
                       width: '36px', height: '36px', borderRadius: '50%', 
@@ -1067,62 +1070,47 @@ Règles:
                 ))}
               </div>
 
-              {/* ÉTAPE 1 : Choix du type de campagne (gros blocs) */}
+              {/* ÉTAPE 1 : CHOIX MÉTHODE */}
               {importStep === 1 && (
-                <div style={{ textAlign: 'center', padding: '20px' }}>
-                  <h1 style={{ fontSize: '28px', fontWeight: '700', marginBottom: '12px', color: '#fff' }}>📸 Créer mon benchmark</h1>
-                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '40px' }}>Quel type de campagne souhaitez-vous analyser ?</p>
-                  
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '1000px', margin: '0 auto' }}>
-                    {/* Bloc FA */}
-                    <button 
-                      onClick={() => { setImportBenchmarkType('fa'); setImportStep(2); }}
-                      style={{ background: 'linear-gradient(135deg, rgba(255,152,0,0.15) 0%, rgba(255,193,7,0.1) 100%)', border: '2px solid rgba(255,152,0,0.3)', borderRadius: '20px', padding: '40px 30px', cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(255,152,0,0.2)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
-                    >
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎄</div>
-                      <h3 style={{ color: '#ffb74d', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>Fin d'année</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Campagne FA 2025 vs 2024</p>
-                    </button>
-                    
-                    {/* Bloc IFI */}
-                    <button 
-                      onClick={() => { setImportBenchmarkType('ifi'); setImportStep(2); }}
-                      style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.15) 0%, rgba(103,58,183,0.1) 100%)', border: '2px solid rgba(156,39,176,0.3)', borderRadius: '20px', padding: '40px 30px', cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(156,39,176,0.2)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
-                    >
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>💎</div>
-                      <h3 style={{ color: '#ce93d8', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>IFI</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Campagne IFI 2025 vs 2024</p>
-                    </button>
-                    
-                    {/* Bloc Annuelle */}
-                    <button 
-                      onClick={() => { setImportBenchmarkType('annuelle'); setImportStep(2); }}
-                      style={{ background: 'linear-gradient(135deg, rgba(76,175,80,0.15) 0%, rgba(129,199,132,0.1) 100%)', border: '2px solid rgba(76,175,80,0.3)', borderRadius: '20px', padding: '40px 30px', cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(76,175,80,0.2)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
-                    >
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>📅</div>
-                      <h3 style={{ color: '#81c784', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>Annuelle</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Collecte annuelle 2025 vs 2024</p>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* ÉTAPE 2 : CHOIX MÉTHODE */}
-              {importStep === 2 && (
                 <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
-                    <button onClick={() => { setImportStep(1); setImportBenchmarkType(''); }} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>← Retour</button>
-                    <span style={{ background: importBenchmarkType === 'fa' ? 'rgba(255,152,0,0.2)' : importBenchmarkType === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)', color: importBenchmarkType === 'fa' ? '#ffb74d' : importBenchmarkType === 'ifi' ? '#ce93d8' : '#81c784', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '600' }}>
-                      {importBenchmarkType === 'fa' ? '🎄 Fin d\'année' : importBenchmarkType === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
-                    </span>
+                  {/* Sélection du type de benchmark */}
+                  <div style={{ background: 'rgba(0,217,255,0.05)', borderRadius: '12px', padding: '20px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
+                    <label style={{ display: 'block', color: '#00d9ff', fontSize: '14px', fontWeight: '600', marginBottom: '12px' }}>📊 Type de benchmark *</label>
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                      {[
+                        { id: 'ifi', label: 'Campagne IFI', desc: '2025 vs 2024' },
+                        { id: 'fa', label: 'Campagne FA', desc: '2025 vs 2024' },
+                        { id: 'annuelle', label: 'Collecte annuelle', desc: '2025 vs 2024' }
+                      ].map(type => (
+                        <button
+                          key={type.id}
+                          onClick={() => setImportBenchmarkType(type.id)}
+                          style={{
+                            flex: '1',
+                            minWidth: '140px',
+                            padding: '14px 16px',
+                            background: importBenchmarkType === type.id ? 'linear-gradient(135deg, #00d9ff, #0099ff)' : 'rgba(255,255,255,0.05)',
+                            border: importBenchmarkType === type.id ? 'none' : '1px solid rgba(255,255,255,0.15)',
+                            borderRadius: '10px',
+                            color: '#fff',
+                            cursor: 'pointer',
+                            textAlign: 'center',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <p style={{ fontSize: '14px', fontWeight: '600', margin: '0 0 4px' }}>{type.label}</p>
+                          <p style={{ fontSize: '11px', color: importBenchmarkType === type.id ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.4)', margin: 0 }}>{type.desc}</p>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+
+                  {/* Options import (grisées si pas de type sélectionné) */}
+                  <div style={{ opacity: importBenchmarkType ? 1 : 0.5, pointerEvents: importBenchmarkType ? 'auto' : 'none' }}>
+                    {!importBenchmarkType && (
+                      <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '16px' }}>👆 Sélectionnez d'abord le type de benchmark</p>
+                    )}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
                       {/* Option Image */}
                       <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(0,217,255,0.3)', textAlign: 'center' }}>
                         <div style={{ fontSize: '48px', marginBottom: '16px' }}>📷</div>
@@ -1134,10 +1122,7 @@ Règles:
                           <p style={{ color: '#ffc107', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Données requises dans l'image :</p>
                           <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Collecte 2024 + Nombre de dons 2024</p>
                           <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 8px' }}>• Collecte 2025 + Nombre de dons 2025</p>
-                          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 8px', fontStyle: 'italic' }}>💡 Nom des assos et secteur : modifiables après • Don moyen : calculé auto</p>
-                          <a href="https://sallitucludo.github.io/testludo/image.png" target="_blank" style={{ color: '#00d9ff', fontSize: '11px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            👁️ Voir l'exemple d'image à insérer
-                          </a>
+                          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: 0, fontStyle: 'italic' }}>💡 Nom des assos et secteur : modifiables après • Don moyen : calculé auto</p>
                         </div>
                         
                         {!importImagePreview ? (
@@ -1194,8 +1179,8 @@ Règles:
                 </>
               )}
 
-              {/* ÉTAPE 3 : SAISIE DONNÉES (mode image) */}
-              {importStep === 3 && importMode === 'image' && importedData && (
+              {/* ÉTAPE 2 : SAISIE DONNÉES (mode image) */}
+              {importStep === 2 && importMode === 'image' && importedData && (
                 <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
                   <h3 style={{ fontSize: '16px', marginBottom: '20px', color: '#4caf50' }}>✅ Données extraites - Vérifiez et corrigez si nécessaire</h3>
                   
@@ -1227,13 +1212,13 @@ Règles:
 
                   <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
                     <button onClick={resetImport} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Recommencer</button>
-                    <button onClick={() => setImportStep(4)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>Générer le benchmark →</button>
+                    <button onClick={() => setImportStep(3)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>Générer le benchmark →</button>
                   </div>
                 </div>
               )}
 
-              {/* ÉTAPE 3 : SAISIE DONNÉES (mode manuel multi-assos) */}
-              {importStep === 3 && importMode === 'manual' && (
+              {/* ÉTAPE 2 : SAISIE DONNÉES (mode manuel multi-assos) */}
+              {importStep === 2 && importMode === 'manual' && (
                 <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
                   <h3 style={{ fontSize: '16px', marginBottom: '20px' }}>📝 Saisissez les données de vos {multiAssosData.length} association{multiAssosData.length > 1 ? 's' : ''}</h3>
                   
@@ -1280,13 +1265,13 @@ Règles:
 
                   <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
                     <button onClick={resetImport} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Recommencer</button>
-                    <button onClick={() => setImportStep(4)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>Générer le benchmark →</button>
+                    <button onClick={() => setImportStep(3)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>Générer le benchmark →</button>
                   </div>
                 </div>
               )}
 
               {/* ÉTAPE 3 : BENCHMARK (mode image - 1 asso) */}
-              {importStep === 4 && importMode === 'image' && importedData && (
+              {importStep === 3 && importMode === 'image' && importedData && (
                 <>
                   <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1), rgba(0,153,255,0.05))', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
                     <h3 style={{ fontSize: '20px', margin: '0 0 16px' }}>📊 {importedData.nom || 'Votre association'}</h3>
@@ -1354,7 +1339,7 @@ Règles:
               )}
 
               {/* ÉTAPE 3 : BENCHMARK (mode manuel - MOYENNES) */}
-              {importStep === 4 && importMode === 'manual' && (
+              {importStep === 3 && importMode === 'manual' && (
                 <>
                   {(() => {
                     // Calcul des évolutions pour chaque asso
@@ -1777,10 +1762,7 @@ Règles:
                         <p style={{ color: '#ffc107', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Données requises dans l'image :</p>
                         <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Nom du client + Secteur</p>
                         <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Collecte 2024 + Nombre de dons 2024</p>
-                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 8px' }}>• Collecte 2025 + Nombre de dons 2025</p>
-                        <a href="https://sallitucludo.github.io/testludo/image.png" target="_blank" style={{ color: '#00d9ff', fontSize: '11px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          👁️ Voir l'exemple d'image à insérer
-                        </a>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: 0 }}>• Collecte 2025 + Nombre de dons 2025</p>
                       </div>
                       
                       {!addStatsImagePreview ? (
