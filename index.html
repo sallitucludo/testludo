@@ -1761,18 +1761,28 @@ Règles:
                                           },
                                           {
                                             type: 'text',
-                                            text: `Analyse cette image et extrait les données pour UN SEUL client/association.
+                                            text: `Analyse ce tableau de données de collecte/fundraising.
 
-Retourne un JSON avec ces champs:
-- nom: nom du client/association
-- secteur: parmi (Médical et secourisme, Social, Aide internationale, Enfance, Protection animale, Catholique, Autre)
-- collecte2024: montant collecte 2024 (nombre entier sans espaces ni €)
-- dons2024: nombre de dons 2024 (nombre entier)
-- collecte2025: montant collecte 2025 (nombre entier sans espaces ni €)
-- dons2025: nombre de dons 2025 (nombre entier)
+IMPORTANT: Ce tableau peut contenir PLUSIEURS clients/associations. Extrais TOUTES les lignes qui ont des données valides (ignore les lignes avec #DIV/0! ou sans données).
 
-Format STRICT (juste le JSON, pas de markdown ni backticks):
-{"nom":"...","secteur":"...","collecte2024":123456,"dons2024":1234,"collecte2025":234567,"dons2025":2345}`
+Retourne un tableau JSON avec TOUS les clients trouvés. Format STRICT (sans markdown, sans backticks, juste le JSON):
+
+[
+  {
+    "nom": "nom du client",
+    "secteur": "secteur (parmi: Médical et secourisme, Social, Aide internationale, Enfance, Protection animale, Catholique, Autre)",
+    "collecte2024": nombre entier (sans espaces ni €),
+    "collecte2025": nombre entier,
+    "dons2024": nombre entier,
+    "dons2025": nombre entier
+  }
+]
+
+Règles:
+- Extrais TOUS les clients visibles dans l'image
+- Ignore les lignes avec #DIV/0! ou sans montants valides
+- Convertis les montants en nombres entiers (1 534 669,00 € -> 1534669)
+- Retourne UNIQUEMENT le tableau JSON, rien d'autre`
                                           }
                                         ]
                                       }]
@@ -1789,19 +1799,38 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
                                   if (result.content && result.content[0] && result.content[0].text) {
                                     const text = result.content[0].text.trim();
                                     console.log('Réponse API AddStats:', text);
-                                    const jsonMatch = text.match(/\{[\s\S]*\}/);
-                                    if (jsonMatch) {
-                                      const data = JSON.parse(jsonMatch[0]);
-                                      setAddStatsExtractedData(data);
-                                      setAddStatsNom(data.nom || '');
-                                      setAddStatsSecteur(data.secteur || CATEGORIES[0]);
-                                      setAddStatsCollecte2024(data.collecte2024?.toString() || '');
-                                      setAddStatsCollecte2025(data.collecte2025?.toString() || '');
-                                      setAddStatsDons2024(data.dons2024?.toString() || '');
-                                      setAddStatsDons2025(data.dons2025?.toString() || '');
+                                    
+                                    // Essayer de parser comme tableau
+                                    const arrayMatch = text.match(/\[[\s\S]*\]/);
+                                    const objectMatch = text.match(/\{[\s\S]*\}/);
+                                    
+                                    let extractedClients = [];
+                                    
+                                    if (arrayMatch) {
+                                      // Plusieurs clients
+                                      extractedClients = JSON.parse(arrayMatch[0]);
+                                    } else if (objectMatch) {
+                                      // Un seul client (format objet)
+                                      extractedClients = [JSON.parse(objectMatch[0])];
+                                    }
+                                    
+                                    if (extractedClients.length > 0) {
+                                      // Convertir en format addStatsMultiData
+                                      const multiData = extractedClients.map((client, index) => ({
+                                        id: index + 1,
+                                        nom: client.nom || '',
+                                        secteur: client.secteur || CATEGORIES[0],
+                                        collecte2024: client.collecte2024?.toString() || '',
+                                        collecte2025: client.collecte2025?.toString() || '',
+                                        dons2024: client.dons2024?.toString() || '',
+                                        dons2025: client.dons2025?.toString() || ''
+                                      }));
+                                      
+                                      setAddStatsMultiData(multiData);
+                                      setAddStatsMode('image');
                                       setAddStatsStep(3);
                                     } else {
-                                      setAddStatsError('Impossible d\'extraire les données. Essayez avec une image plus claire.');
+                                      setAddStatsError('Aucun client trouvé dans l\'image. Essayez avec une image plus claire.');
                                     }
                                   } else {
                                     setAddStatsError('Réponse invalide de l\'API');
@@ -1874,18 +1903,18 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
 
               {/* ÉTAPE 3 : Formulaire de saisie/vérification */}
               {addStatsStep === 3 && (
-                <div style={{ maxWidth: addStatsMode === 'manual' && addStatsMultiData.length > 1 ? '900px' : '600px', margin: '0 auto' }}>
+                <div style={{ maxWidth: addStatsMultiData.length > 1 ? '900px' : '600px', margin: '0 auto' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
                     <button onClick={() => { setAddStatsStep(2); }} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>← Retour</button>
                     <span style={{ background: addStatsCampagne === 'fa' ? 'rgba(255,152,0,0.2)' : addStatsCampagne === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)', color: addStatsCampagne === 'fa' ? '#ffb74d' : addStatsCampagne === 'ifi' ? '#ce93d8' : '#81c784', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '600' }}>
                       {addStatsCampagne === 'fa' ? '🎄 Fin d\'année' : addStatsCampagne === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
                     </span>
-                    {addStatsMode === 'image' && <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>📷 Données extraites</span>}
+                    {addStatsMode === 'image' && <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>📷 {addStatsMultiData.length} client{addStatsMultiData.length > 1 ? 's' : ''} extrait{addStatsMultiData.length > 1 ? 's' : ''}</span>}
                     {addStatsMode === 'manual' && addStatsMultiData.length > 1 && <span style={{ background: 'rgba(76,175,80,0.2)', color: '#81c784', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>✏️ {addStatsMultiData.length} clients</span>}
                   </div>
 
-                  {/* MODE IMAGE ou MANUEL SINGLE */}
-                  {(addStatsMode === 'image' || (addStatsMode === 'manual' && addStatsMultiData.length === 1)) && (
+                  {/* MODE SINGLE (1 seul client) */}
+                  {addStatsMultiData.length === 1 && (
                     <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '32px', border: '1px solid rgba(255,255,255,0.06)' }}>
                       <h2 style={{ fontSize: '22px', marginBottom: '8px', color: '#fff' }}>{addStatsMode === 'image' ? 'Vérifiez les données' : 'Saisir les données'}</h2>
                       <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
@@ -1894,12 +1923,12 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
 
                       <div style={{ marginBottom: '20px' }}>
                         <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Nom du client *</label>
-                        <input type="text" value={addStatsMode === 'manual' ? (addStatsMultiData[0]?.nom || '') : addStatsNom} onChange={(e) => addStatsMode === 'manual' ? setAddStatsMultiData([{...addStatsMultiData[0], nom: e.target.value}]) : setAddStatsNom(e.target.value)} placeholder="Ex: Fondation de France" style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', outline: 'none' }} />
+                        <input type="text" value={addStatsMultiData[0]?.nom || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], nom: e.target.value}])} placeholder="Ex: Fondation de France" style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', outline: 'none' }} />
                       </div>
 
                       <div style={{ marginBottom: '24px' }}>
                         <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Secteur *</label>
-                        <select value={addStatsMode === 'manual' ? (addStatsMultiData[0]?.secteur || CATEGORIES[0]) : addStatsSecteur} onChange={(e) => addStatsMode === 'manual' ? setAddStatsMultiData([{...addStatsMultiData[0], secteur: e.target.value}]) : setAddStatsSecteur(e.target.value)} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', cursor: 'pointer' }}>
+                        <select value={addStatsMultiData[0]?.secteur || CATEGORIES[0]} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], secteur: e.target.value}])} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', cursor: 'pointer' }}>
                           {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                         </select>
                       </div>
@@ -1909,11 +1938,11 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                           <div>
                             <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€) *</label>
-                            <input type="number" value={addStatsMode === 'manual' ? (addStatsMultiData[0]?.collecte2024 || '') : addStatsCollecte2024} onChange={(e) => addStatsMode === 'manual' ? setAddStatsMultiData([{...addStatsMultiData[0], collecte2024: e.target.value}]) : setAddStatsCollecte2024(e.target.value)} placeholder="500000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                            <input type="number" value={addStatsMultiData[0]?.collecte2024 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2024: e.target.value}])} placeholder="500000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                           </div>
                           <div>
                             <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label>
-                            <input type="number" value={addStatsMode === 'manual' ? (addStatsMultiData[0]?.dons2024 || '') : addStatsDons2024} onChange={(e) => addStatsMode === 'manual' ? setAddStatsMultiData([{...addStatsMultiData[0], dons2024: e.target.value}]) : setAddStatsDons2024(e.target.value)} placeholder="2500" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                            <input type="number" value={addStatsMultiData[0]?.dons2024 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2024: e.target.value}])} placeholder="2500" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                           </div>
                         </div>
                       </div>
@@ -1923,34 +1952,28 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                           <div>
                             <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€) *</label>
-                            <input type="number" value={addStatsMode === 'manual' ? (addStatsMultiData[0]?.collecte2025 || '') : addStatsCollecte2025} onChange={(e) => addStatsMode === 'manual' ? setAddStatsMultiData([{...addStatsMultiData[0], collecte2025: e.target.value}]) : setAddStatsCollecte2025(e.target.value)} placeholder="550000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                            <input type="number" value={addStatsMultiData[0]?.collecte2025 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2025: e.target.value}])} placeholder="550000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                           </div>
                           <div>
                             <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label>
-                            <input type="number" value={addStatsMode === 'manual' ? (addStatsMultiData[0]?.dons2025 || '') : addStatsDons2025} onChange={(e) => addStatsMode === 'manual' ? setAddStatsMultiData([{...addStatsMultiData[0], dons2025: e.target.value}]) : setAddStatsDons2025(e.target.value)} placeholder="2800" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                            <input type="number" value={addStatsMultiData[0]?.dons2025 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2025: e.target.value}])} placeholder="2800" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                           </div>
                         </div>
                       </div>
 
                       <button 
                         onClick={async () => {
-                          const nom = addStatsMode === 'manual' ? addStatsMultiData[0]?.nom : addStatsNom;
-                          const secteur = addStatsMode === 'manual' ? addStatsMultiData[0]?.secteur : addStatsSecteur;
-                          const c2024 = addStatsMode === 'manual' ? addStatsMultiData[0]?.collecte2024 : addStatsCollecte2024;
-                          const c2025 = addStatsMode === 'manual' ? addStatsMultiData[0]?.collecte2025 : addStatsCollecte2025;
-                          const d2024 = addStatsMode === 'manual' ? addStatsMultiData[0]?.dons2024 : addStatsDons2024;
-                          const d2025 = addStatsMode === 'manual' ? addStatsMultiData[0]?.dons2025 : addStatsDons2025;
-                          
-                          if (!nom?.trim()) { alert('Veuillez saisir le nom du client'); return; }
-                          if (!c2024 || !c2025) { alert('Veuillez saisir au moins les collectes 2024 et 2025'); return; }
+                          const asso = addStatsMultiData[0];
+                          if (!asso?.nom?.trim()) { alert('Veuillez saisir le nom du client'); return; }
+                          if (!asso?.collecte2024 || !asso?.collecte2025) { alert('Veuillez saisir au moins les collectes 2024 et 2025'); return; }
 
-                          const nomNormalized = nom.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-                          const existingClient = firebaseAssociations.find(a => a.nomNormalized === nomNormalized || a.nom.toLowerCase() === nom.trim().toLowerCase());
-                          const dataToSave = { nom: nom.trim(), secteur, campagne: addStatsCampagne, collecte2024: parseFloat(c2024) || 0, collecte2025: parseFloat(c2025) || 0, dons2024: parseFloat(d2024) || 0, dons2025: parseFloat(d2025) || 0, evolution: ((parseFloat(c2025) - parseFloat(c2024)) / parseFloat(c2024) * 100).toFixed(1) };
+                          const nomNormalized = asso.nom.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+                          const existingClient = firebaseAssociations.find(a => a.nomNormalized === nomNormalized || a.nom.toLowerCase() === asso.nom.trim().toLowerCase());
+                          const dataToSave = { nom: asso.nom.trim(), secteur: asso.secteur, campagne: addStatsCampagne, collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1) };
 
                           if (!existingClient) {
                             setAddStatsPendingData(dataToSave);
-                            setAddStatsConfirmName(nom.trim());
+                            setAddStatsConfirmName(asso.nom.trim());
                             setAddStatsShowConfirm(true);
                           } else {
                             setAddStatsSaving(true);
@@ -1958,7 +1981,7 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
                               const campagneData = { collecte2024: dataToSave.collecte2024, collecte2025: dataToSave.collecte2025, dons2024: dataToSave.dons2024, dons2025: dataToSave.dons2025, evolution: dataToSave.evolution, lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
                               await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
                               alert('✅ Données mises à jour !');
-                              setAddStatsNom(''); setAddStatsCollecte2024(''); setAddStatsCollecte2025(''); setAddStatsDons2024(''); setAddStatsDons2025(''); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]);
+                              setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]);
                             } catch (error) { alert('Erreur: ' + error.message); }
                             setAddStatsSaving(false);
                           }
@@ -1971,10 +1994,10 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
                     </div>
                   )}
 
-                  {/* MODE MANUEL MULTI-ASSOS */}
-                  {addStatsMode === 'manual' && addStatsMultiData.length > 1 && (
+                  {/* MODE MULTI-ASSOS (image ou manuel) */}
+                  {addStatsMultiData.length > 1 && (
                     <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '32px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                      <h2 style={{ fontSize: '22px', marginBottom: '8px', color: '#fff' }}>Saisir les données de {addStatsMultiData.length} clients</h2>
+                      <h2 style={{ fontSize: '22px', marginBottom: '8px', color: '#fff' }}>{addStatsMode === 'image' ? 'Vérifiez les données extraites' : 'Saisir les données'} ({addStatsMultiData.length} clients)</h2>
                       <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
                         Campagne {addStatsCampagne === 'fa' ? 'FA' : addStatsCampagne === 'ifi' ? 'IFI' : 'Annuelle'} 2025 vs 2024
                       </p>
@@ -1982,7 +2005,7 @@ Format STRICT (juste le JSON, pas de markdown ni backticks):
                       {addStatsMultiData.map((asso, index) => (
                         <div key={asso.id} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                            <span style={{ background: 'linear-gradient(135deg, #4caf50, #8bc34a)', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: '700', color: '#fff' }}>{index + 1}</span>
+                            <span style={{ background: addStatsMode === 'image' ? 'linear-gradient(135deg, #00d9ff, #0099ff)' : 'linear-gradient(135deg, #4caf50, #8bc34a)', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: '700', color: '#fff' }}>{index + 1}</span>
                             <input type="text" placeholder="Nom du client" value={asso.nom} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].nom = e.target.value; setAddStatsMultiData(newData); }} style={{ flex: 1, minWidth: '180px', padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} />
                             <select value={asso.secteur} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].secteur = e.target.value; setAddStatsMultiData(newData); }} style={{ padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer' }}>
                               {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
