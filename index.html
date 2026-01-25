@@ -156,6 +156,12 @@ function App() {
   // Associations enrichies depuis Firebase (données benchmark)
   const [firebaseAssociations, setFirebaseAssociations] = useState([]);
   const [firebaseAssosLoading, setFirebaseAssosLoading] = useState(true);
+  
+  // Popup de confirmation pour nouvelles associations
+  const [pendingNewAssos, setPendingNewAssos] = useState([]); // [{originalName, correctedName, data, index}]
+  const [showNewAssoConfirm, setShowNewAssoConfirm] = useState(false);
+  const [currentPendingIndex, setCurrentPendingIndex] = useState(0);
+  const [editingNewAssoName, setEditingNewAssoName] = useState('');
 
   // Charger les benchmarks depuis Firebase au démarrage
   React.useEffect(() => {
@@ -369,7 +375,7 @@ Règles:
     const nomNormalized = assoData.nom.trim().toLowerCase();
     
     try {
-      // Chercher si l'asso existe déjà
+      // Chercher si l'asso existe déjà (exactement ou similaire)
       const existingQuery = await db.collection('associations_data')
         .where('nomNormalized', '==', nomNormalized)
         .get();
@@ -394,31 +400,129 @@ Règles:
           secteur: assoData.secteur || existingData.secteur,
           lastUpdate: new Date().toISOString()
         });
+        return { status: 'updated', name: existingData.nom };
       } else {
-        // Création nouvelle asso
-        await db.collection('associations_data').add({
-          nom: assoData.nom.trim(),
-          nomNormalized: nomNormalized,
-          secteur: assoData.secteur || 'Social',
-          campagnes: {
-            [benchmarkType]: campaignData
-          },
-          createdAt: new Date().toISOString(),
-          lastUpdate: new Date().toISOString(),
-          createdBy: currentUser?.name || 'Anonyme'
-        });
+        // Nouvelle asso - retourner pour confirmation
+        return { 
+          status: 'new', 
+          name: assoData.nom.trim(),
+          data: assoData,
+          campaignData,
+          benchmarkType
+        };
       }
     } catch (error) {
       console.error('Erreur sauvegarde association:', error);
+      return { status: 'error' };
     }
   };
 
-  // Sauvegarder toutes les associations d'un benchmark
+  // Fonction pour corriger les noms (retirer lettres en trop, typos communes)
+  const correctAssoName = (name, existingNames) => {
+    const cleanName = name.trim();
+    const cleanNameLower = cleanName.toLowerCase();
+    
+    // Chercher une correspondance proche dans les noms existants
+    for (const existing of existingNames) {
+      const existingLower = existing.toLowerCase();
+      
+      // Match exact
+      if (cleanNameLower === existingLower) return existing;
+      
+      // Différence d'une seule lettre (ajout ou suppression)
+      if (Math.abs(cleanName.length - existing.length) === 1) {
+        let differences = 0;
+        const longer = cleanName.length > existing.length ? cleanNameLower : existingLower;
+        const shorter = cleanName.length > existing.length ? existingLower : cleanNameLower;
+        
+        let j = 0;
+        for (let i = 0; i < longer.length && differences <= 1; i++) {
+          if (longer[i] !== shorter[j]) {
+            differences++;
+          } else {
+            j++;
+          }
+        }
+        if (differences <= 1) return existing;
+      }
+      
+      // Différence d'une lettre (substitution)
+      if (cleanName.length === existing.length) {
+        let differences = 0;
+        for (let i = 0; i < cleanName.length; i++) {
+          if (cleanNameLower[i] !== existingLower[i]) differences++;
+        }
+        if (differences === 1) return existing;
+      }
+    }
+    
+    return cleanName; // Pas de correspondance trouvée
+  };
+
+  // Confirmer et sauvegarder une nouvelle association
+  const confirmNewAssociation = async (confirmedName) => {
+    const pending = pendingNewAssos[currentPendingIndex];
+    if (!pending) return;
+    
+    try {
+      await db.collection('associations_data').add({
+        nom: confirmedName,
+        nomNormalized: confirmedName.toLowerCase(),
+        secteur: pending.data.secteur || 'Social',
+        campagnes: {
+          [pending.benchmarkType]: pending.campaignData
+        },
+        createdAt: new Date().toISOString(),
+        lastUpdate: new Date().toISOString(),
+        createdBy: currentUser?.name || 'Anonyme'
+      });
+    } catch (error) {
+      console.error('Erreur création association:', error);
+    }
+    
+    // Passer à la suivante ou fermer
+    if (currentPendingIndex < pendingNewAssos.length - 1) {
+      setCurrentPendingIndex(currentPendingIndex + 1);
+      setEditingNewAssoName(pendingNewAssos[currentPendingIndex + 1].name);
+    } else {
+      setShowNewAssoConfirm(false);
+      setPendingNewAssos([]);
+      setCurrentPendingIndex(0);
+      alert('✅ Toutes les associations ont été enregistrées !');
+    }
+  };
+
+  // Sauvegarder toutes les associations d'un benchmark (avec vérification)
   const saveAllBenchmarkAssociations = async (assosData, benchmarkType) => {
+    const existingNames = firebaseAssociations.map(a => a.nom);
+    const newAssosToConfirm = [];
+    
     for (const asso of assosData) {
       if (asso.nom && asso.nom.trim()) {
-        await saveAssociationData(asso, benchmarkType);
+        // Corriger le nom si possible
+        const correctedName = correctAssoName(asso.nom, existingNames);
+        const assoWithCorrectedName = { ...asso, nom: correctedName };
+        
+        const result = await saveAssociationData(assoWithCorrectedName, benchmarkType);
+        
+        if (result.status === 'new') {
+          newAssosToConfirm.push({
+            originalName: asso.nom,
+            name: correctedName,
+            data: asso,
+            campaignData: result.campaignData,
+            benchmarkType
+          });
+        }
       }
+    }
+    
+    // Si nouvelles associations, demander confirmation
+    if (newAssosToConfirm.length > 0) {
+      setPendingNewAssos(newAssosToConfirm);
+      setCurrentPendingIndex(0);
+      setEditingNewAssoName(newAssosToConfirm[0].name);
+      setShowNewAssoConfirm(true);
     }
   };
 
@@ -587,6 +691,94 @@ Règles:
             <button onClick={() => setShowAccessDenied(false)} style={{ padding: '12px 28px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>
               J'ai compris, je reste à ma place 😅
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP CONFIRMATION NOUVELLE ASSOCIATION */}
+      {showNewAssoConfirm && pendingNewAssos.length > 0 && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
+          <div style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)', borderRadius: '20px', padding: '32px', maxWidth: '500px', width: '90%', border: '1px solid rgba(255,193,7,0.3)', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+              <div style={{ fontSize: '56px', marginBottom: '12px' }}>🆕</div>
+              <h2 style={{ color: '#ffc107', fontSize: '20px', margin: '0 0 8px' }}>Nouvelle association détectée</h2>
+              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', margin: 0 }}>
+                {currentPendingIndex + 1} / {pendingNewAssos.length} nouvelle{pendingNewAssos.length > 1 ? 's' : ''} association{pendingNewAssos.length > 1 ? 's' : ''}
+              </p>
+            </div>
+            
+            <div style={{ background: 'rgba(255,193,7,0.1)', borderRadius: '12px', padding: '20px', marginBottom: '24px', border: '1px solid rgba(255,193,7,0.2)' }}>
+              <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', margin: '0 0 8px' }}>Cette association n'existe pas encore dans la base de données :</p>
+              <p style={{ color: '#fff', fontSize: '16px', fontWeight: '600', margin: '0 0 16px', padding: '12px', background: 'rgba(0,0,0,0.3)', borderRadius: '8px' }}>
+                "{pendingNewAssos[currentPendingIndex]?.originalName}"
+              </p>
+              <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', margin: '0 0 8px' }}>Confirmez ou corrigez le nom :</p>
+              <input 
+                type="text" 
+                value={editingNewAssoName} 
+                onChange={(e) => setEditingNewAssoName(e.target.value)}
+                style={{ 
+                  width: '100%', 
+                  padding: '14px 16px', 
+                  background: 'rgba(255,255,255,0.1)', 
+                  border: '2px solid rgba(255,193,7,0.4)', 
+                  borderRadius: '10px', 
+                  color: '#fff', 
+                  fontSize: '16px',
+                  fontWeight: '600'
+                }} 
+              />
+            </div>
+            
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button 
+                onClick={() => {
+                  // Ignorer cette association
+                  if (currentPendingIndex < pendingNewAssos.length - 1) {
+                    setCurrentPendingIndex(currentPendingIndex + 1);
+                    setEditingNewAssoName(pendingNewAssos[currentPendingIndex + 1].name);
+                  } else {
+                    setShowNewAssoConfirm(false);
+                    setPendingNewAssos([]);
+                    setCurrentPendingIndex(0);
+                  }
+                }}
+                style={{ 
+                  flex: 1, 
+                  padding: '14px', 
+                  background: 'rgba(255,255,255,0.05)', 
+                  border: '1px solid rgba(255,255,255,0.15)', 
+                  borderRadius: '10px', 
+                  color: 'rgba(255,255,255,0.7)', 
+                  fontSize: '14px', 
+                  cursor: 'pointer' 
+                }}
+              >
+                ⏭️ Ignorer
+              </button>
+              <button 
+                onClick={() => confirmNewAssociation(editingNewAssoName)}
+                style={{ 
+                  flex: 2, 
+                  padding: '14px', 
+                  background: 'linear-gradient(135deg, #ffc107 0%, #ff9800 100%)', 
+                  border: 'none', 
+                  borderRadius: '10px', 
+                  color: '#000', 
+                  fontSize: '14px', 
+                  fontWeight: '600', 
+                  cursor: 'pointer' 
+                }}
+              >
+                ✅ Confirmer et enregistrer
+              </button>
+            </div>
+            
+            {pendingNewAssos.length > 1 && (
+              <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', textAlign: 'center', marginTop: '16px', margin: '16px 0 0' }}>
+                💡 Vous pouvez aussi ignorer pour ne pas ajouter cette association
+              </p>
+            )}
           </div>
         </div>
       )}
