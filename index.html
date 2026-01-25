@@ -837,7 +837,13 @@ Règles:
           <div style={{ position: 'fixed', top: '20px', right: '20px', display: 'flex', gap: '12px', zIndex: 2001 }}>
             <select value={presentationClient} onChange={(e) => setPresentationClient(e.target.value)} style={{ padding: '12px 16px', background: presentationLight ? '#333' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '25px', color: '#fff', fontSize: '14px', cursor: 'pointer', minWidth: '200px' }}>
               <option value="">-- Sélectionner un client --</option>
-              {associations.filter(a => a.typeCollecte === graphFilterType).map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+              {dashboardAssociations.filter(a => {
+                if (a.typeCollecte !== graphFilterType) return false;
+                if (graphFilterMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
+                if (graphFilterMontant === 'plus_1m' && a.collecte2024 < 1000000) return false;
+                if (filterCategorie !== 'all' && a.categorie !== filterCategorie) return false;
+                return true;
+              }).map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
             </select>
             <button onClick={() => setPresentationLight(!presentationLight)} style={{ background: presentationLight ? '#333' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '25px', padding: '12px 20px', color: presentationLight ? '#fff' : '#fff', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>{presentationLight ? '🌙 Sombre' : '☀️ Clair'}</button>
             <button onClick={() => { setPresentationMode(false); setPresentationLight(false); setPresentationClient(''); }} style={{ background: presentationLight ? '#333' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '50%', width: '50px', height: '50px', color: '#fff', fontSize: '24px', cursor: 'pointer' }}>✕</button>
@@ -846,11 +852,23 @@ Règles:
           <div style={{ padding: '60px 80px', maxWidth: '1400px', margin: '0 auto' }}>
             <div style={{ textAlign: 'center', marginBottom: '60px' }}>
               <h1 style={{ fontSize: '48px', fontWeight: '700', color: '#00d9ff', margin: '0 0 16px' }}>📊 ComparAsso</h1>
-              <p style={{ fontSize: '24px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)' }}>Bilan des collectes {graphFilterType === 'fin_annee' ? 'Fin d\'année 25 vs 24' : graphFilterType === 'ifi' ? 'IFI 25 vs 24' : 'Annuelles 25 vs 24'}</p>
+              <p style={{ fontSize: '24px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)' }}>
+                Bilan des collectes {graphFilterType === 'fin_annee' ? 'Fin d\'année' : graphFilterType === 'ifi' ? 'IFI' : 'Annuelles'} 25 vs 24
+                {graphFilterMontant !== 'all' && ` • ${graphFilterMontant === 'moins_1m' ? '< 1M€' : '≥ 1M€'}`}
+                {filterCategorie !== 'all' && ` • ${filterCategorie}`}
+              </p>
             </div>
             
             {(() => {
-              const presAssociations = associations.filter(a => a.typeCollecte === graphFilterType);
+              // Utiliser les mêmes filtres que le dashboard
+              const presAssociations = dashboardAssociations.filter(a => {
+                if (a.typeCollecte !== graphFilterType) return false;
+                if (graphFilterMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
+                if (graphFilterMontant === 'plus_1m' && a.collecte2024 < 1000000) return false;
+                if (filterCategorie !== 'all' && a.categorie !== filterCategorie) return false;
+                return true;
+              });
+              
               const presTotal2024 = presAssociations.reduce((s, a) => s + a.collecte2024, 0);
               const presTotal2025 = presAssociations.reduce((s, a) => s + a.collecte2025, 0);
               const presDons2024 = presAssociations.reduce((s, a) => s + a.dons2024, 0);
@@ -858,12 +876,9 @@ Règles:
               const presEvolCollecte = presTotal2024 > 0 ? ((presTotal2025 - presTotal2024) / presTotal2024 * 100).toFixed(1) : 0;
               const presEvolDons = presDons2024 > 0 ? ((presDons2025 - presDons2024) / presDons2024 * 100).toFixed(1) : 0;
               
-              const evolutions = presAssociations.map(a => {
-                const dm2024 = a.dons2024 > 0 ? a.collecte2024 / a.dons2024 : 0;
-                const dm2025 = a.dons2025 > 0 ? a.collecte2025 / a.dons2025 : 0;
-                return dm2025 - dm2024;
-              });
-              const moyenneEvolDonMoyen = evolutions.length > 0 ? Math.round(evolutions.reduce((s, e) => s + e, 0) / evolutions.length) : 0;
+              const dm2024Total = presDons2024 > 0 ? presTotal2024 / presDons2024 : 0;
+              const dm2025Total = presDons2025 > 0 ? presTotal2025 / presDons2025 : 0;
+              const evolDmMarche = dm2024Total > 0 ? ((dm2025Total - dm2024Total) / dm2024Total * 100).toFixed(1) : 0;
               
               const statsByCategorie = CATEGORIES.map(cat => {
                 const catAssos = presAssociations.filter(a => a.categorie === cat);
@@ -872,12 +887,19 @@ Règles:
                 return { categorie: cat, total2024, total2025, evol: total2024 > 0 ? ((total2025 - total2024) / total2024 * 100) : 0, count: catAssos.length };
               }).filter(s => s.count > 0).sort((a, b) => b.evol - a.evol);
               
-              const selectedClient = presentationClient ? associations.find(a => a.id === parseInt(presentationClient)) : null;
+              const selectedClient = presentationClient ? presAssociations.find(a => a.id === presentationClient) : null;
               const clientEvolCollecte = selectedClient && selectedClient.collecte2024 > 0 ? ((selectedClient.collecte2025 - selectedClient.collecte2024) / selectedClient.collecte2024 * 100).toFixed(1) : 0;
               const clientEvolDons = selectedClient && selectedClient.dons2024 > 0 ? ((selectedClient.dons2025 - selectedClient.dons2024) / selectedClient.dons2024 * 100).toFixed(1) : 0;
               const clientDm2024 = selectedClient && selectedClient.dons2024 > 0 ? Math.round(selectedClient.collecte2024 / selectedClient.dons2024) : 0;
               const clientDm2025 = selectedClient && selectedClient.dons2025 > 0 ? Math.round(selectedClient.collecte2025 / selectedClient.dons2025) : 0;
-              const clientEvolDm = clientDm2025 - clientDm2024;
+              const clientEvolDm = clientDm2024 > 0 ? ((clientDm2025 - clientDm2024) / clientDm2024 * 100).toFixed(1) : 0;
+              
+              // Top 5 progressions
+              const top5 = [...presAssociations]
+                .filter(a => a.collecte2024 > 0)
+                .map(a => ({ ...a, evol: ((a.collecte2025 - a.collecte2024) / a.collecte2024 * 100) }))
+                .sort((a, b) => b.evol - a.evol)
+                .slice(0, 5);
               
               return (
                 <>
@@ -887,7 +909,7 @@ Règles:
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                         <div>
                           <h2 style={{ fontSize: '32px', fontWeight: '700', color: '#00d9ff', margin: '0 0 8px' }}>{selectedClient.nom}</h2>
-                          <p style={{ fontSize: '16px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', margin: 0 }}>{selectedClient.categorie} • {graphFilterType === 'fin_annee' ? 'Campagne FA 25 vs 24' : graphFilterType === 'ifi' ? 'Campagne IFI 25 vs 24' : 'Collecte annuelle 25 vs 24'}</p>
+                          <p style={{ fontSize: '16px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', margin: 0 }}>{selectedClient.categorie} • {graphFilterType === 'fin_annee' ? 'Campagne FA' : graphFilterType === 'ifi' ? 'Campagne IFI' : 'Collecte annuelle'} 25 vs 24</p>
                         </div>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '24px' }}>
@@ -903,47 +925,66 @@ Règles:
                         </div>
                         <div style={{ background: presentationLight ? '#0d1117' : 'rgba(0,0,0,0.3)', borderRadius: '16px', padding: '24px', textAlign: 'center' }}>
                           <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: '0 0 12px' }}>Évolution don moyen</p>
-                          <p style={{ color: clientEvolDm >= 0 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: '0 0 8px' }}>{clientEvolDm >= 0 ? '+' : ''}{clientEvolDm} €</p>
+                          <p style={{ color: clientEvolDm >= 0 ? '#4caf50' : '#ff5252', fontSize: '36px', fontWeight: '700', margin: '0 0 8px' }}>{clientEvolDm >= 0 ? '+' : ''}{clientEvolDm}%</p>
                           <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px', margin: 0 }}>{clientDm2024} € → {clientDm2025} €</p>
                         </div>
                       </div>
                     </div>
                   )}
+                  
                   {/* VISION GLOBALE */}
                   <div style={{ background: presentationLight ? '#1a1f2e' : 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '40px', border: presentationLight ? 'none' : '1px solid rgba(255,255,255,0.06)', marginBottom: '40px' }}>
-                    <h2 style={{ fontSize: '22px', marginBottom: '32px', color: '#4caf50' }}>🌍 Vision globale</h2>
+                    <h2 style={{ fontSize: '22px', marginBottom: '32px', color: '#4caf50' }}>🌍 Vision globale ({presAssociations.length} associations)</h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '32px' }}>
                       <div style={{ background: presentationLight ? '#0d1117' : 'rgba(0,0,0,0.2)', borderRadius: '16px', padding: '32px', textAlign: 'center' }}>
                         <p style={{ color: presentationLight ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.5)', fontSize: '16px', margin: '0 0 16px' }}>Évolution collecte</p>
-                        <p style={{ color: '#4caf50', fontSize: '52px', fontWeight: '700', margin: '0 0 8px' }}>{presEvolCollecte >= 0 ? '+' : ''}{presEvolCollecte}%</p>
+                        <p style={{ color: presEvolCollecte >= 0 ? '#4caf50' : '#ff5252', fontSize: '52px', fontWeight: '700', margin: '0 0 8px' }}>{presEvolCollecte >= 0 ? '+' : ''}{presEvolCollecte}%</p>
                         <p style={{ color: presentationLight ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.4)', fontSize: '14px', margin: 0 }}>{formatMontant(presTotal2024)} → {formatMontant(presTotal2025)}</p>
                       </div>
                       <div style={{ background: presentationLight ? '#0d1117' : 'rgba(0,0,0,0.2)', borderRadius: '16px', padding: '32px', textAlign: 'center' }}>
                         <p style={{ color: presentationLight ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.5)', fontSize: '16px', margin: '0 0 16px' }}>Évolution dons</p>
-                        <p style={{ color: '#4caf50', fontSize: '52px', fontWeight: '700', margin: '0 0 8px' }}>{presEvolDons >= 0 ? '+' : ''}{presEvolDons}%</p>
+                        <p style={{ color: presEvolDons >= 0 ? '#4caf50' : '#ff5252', fontSize: '52px', fontWeight: '700', margin: '0 0 8px' }}>{presEvolDons >= 0 ? '+' : ''}{presEvolDons}%</p>
                         <p style={{ color: presentationLight ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.4)', fontSize: '14px', margin: 0 }}>{formatNumber(presDons2024)} → {formatNumber(presDons2025)}</p>
                       </div>
                       <div style={{ background: presentationLight ? '#0d1117' : 'rgba(0,0,0,0.2)', borderRadius: '16px', padding: '32px', textAlign: 'center' }}>
                         <p style={{ color: presentationLight ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.5)', fontSize: '16px', margin: '0 0 16px' }}>Évolution don moyen</p>
-                        <p style={{ color: moyenneEvolDonMoyen >= 0 ? '#4caf50' : '#ff5252', fontSize: '52px', fontWeight: '700', margin: '0 0 8px' }}>{moyenneEvolDonMoyen >= 0 ? '+' : ''}{moyenneEvolDonMoyen} €</p>
-                        <p style={{ color: presentationLight ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.4)', fontSize: '14px', margin: 0 }}>Moyenne sur {presAssociations.length} associations</p>
+                        <p style={{ color: evolDmMarche >= 0 ? '#4caf50' : '#ff5252', fontSize: '52px', fontWeight: '700', margin: '0 0 8px' }}>{evolDmMarche >= 0 ? '+' : ''}{evolDmMarche}%</p>
+                        <p style={{ color: presentationLight ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.4)', fontSize: '14px', margin: 0 }}>{Math.round(dm2024Total)} € → {Math.round(dm2025Total)} €</p>
                       </div>
                     </div>
                   </div>
                   
-                  {/* ÉVOLUTION PAR SECTEUR */}
-                  <div style={{ background: presentationLight ? '#1a1f2e' : 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '40px', border: presentationLight ? 'none' : '1px solid rgba(255,255,255,0.06)' }}>
-                    <h2 style={{ fontSize: '22px', marginBottom: '32px', color: '#00d9ff' }}>📈 Évolution par secteur</h2>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '24px' }}>
-                      {statsByCategorie.map((stat, i) => (
-                        <div key={i} style={{ background: presentationLight ? '#0d1117' : 'rgba(0,0,0,0.2)', borderRadius: '16px', padding: '28px' }}>
-                          <p style={{ fontSize: '18px', fontWeight: '600', margin: '0 0 12px', color: presentationLight ? '#fff' : 'inherit' }}>{stat.categorie}</p>
-                          <p style={{ fontSize: '42px', fontWeight: '700', color: stat.evol >= 0 ? '#4caf50' : '#ff5252', margin: '0 0 8px' }}>{stat.evol >= 0 ? '+' : ''}{stat.evol.toFixed(1)}%</p>
-                          <p style={{ fontSize: '14px', color: presentationLight ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.5)', margin: 0 }}>{stat.count} association{stat.count > 1 ? 's' : ''}</p>
-                        </div>
-                      ))}
+                  {/* TOP 5 PROGRESSIONS */}
+                  {top5.length > 0 && (
+                    <div style={{ background: presentationLight ? '#1a1f2e' : 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '40px', border: presentationLight ? 'none' : '1px solid rgba(255,255,255,0.06)', marginBottom: '40px' }}>
+                      <h2 style={{ fontSize: '22px', marginBottom: '32px', color: '#ffc107' }}>🏆 Top 5 Progressions</h2>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        {top5.map((a, i) => (
+                          <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '16px', background: presentationLight ? '#0d1117' : 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px 24px' }}>
+                            <span style={{ fontSize: '24px', width: '40px' }}>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`}</span>
+                            <span style={{ flex: 1, fontSize: '16px', fontWeight: '500', color: presentationLight ? '#fff' : 'inherit' }}>{a.nom}</span>
+                            <span style={{ color: a.evol >= 0 ? '#4caf50' : '#ff5252', fontSize: '24px', fontWeight: '700' }}>{a.evol >= 0 ? '+' : ''}{a.evol.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
+                  
+                  {/* ÉVOLUTION PAR SECTEUR */}
+                  {filterCategorie === 'all' && statsByCategorie.length > 0 && (
+                    <div style={{ background: presentationLight ? '#1a1f2e' : 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '40px', border: presentationLight ? 'none' : '1px solid rgba(255,255,255,0.06)' }}>
+                      <h2 style={{ fontSize: '22px', marginBottom: '32px', color: '#00d9ff' }}>📈 Évolution par secteur</h2>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '24px' }}>
+                        {statsByCategorie.map((stat, i) => (
+                          <div key={i} style={{ background: presentationLight ? '#0d1117' : 'rgba(0,0,0,0.2)', borderRadius: '16px', padding: '28px' }}>
+                            <p style={{ fontSize: '18px', fontWeight: '600', margin: '0 0 12px', color: presentationLight ? '#fff' : 'inherit' }}>{stat.categorie}</p>
+                            <p style={{ fontSize: '42px', fontWeight: '700', color: stat.evol >= 0 ? '#4caf50' : '#ff5252', margin: '0 0 8px' }}>{stat.evol >= 0 ? '+' : ''}{stat.evol.toFixed(1)}%</p>
+                            <p style={{ fontSize: '14px', color: presentationLight ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.5)', margin: 0 }}>{stat.count} association{stat.count > 1 ? 's' : ''}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   
                   <div style={{ textAlign: 'center', marginTop: '60px', color: presentationLight ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.3)', fontSize: '14px' }}>
                     <p>ComparAsso • Données {new Date().getFullYear()}</p>
@@ -960,8 +1001,12 @@ Règles:
         <div className="header-desktop" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><span style={{ fontSize: '24px' }}>📊</span><span style={{ fontSize: '20px', fontWeight: '600', color: '#00d9ff' }}>ComparAsso</span></div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <button onClick={() => window.print()} className="no-print" style={{ background: 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)', border: 'none', borderRadius: '8px', padding: '8px 16px', color: '#fff', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>📄 PDF</button>
-            <button onClick={() => setPresentationMode(true)} className="no-print" style={{ background: 'linear-gradient(135deg, #9c27b0 0%, #ba68c8 100%)', border: 'none', borderRadius: '8px', padding: '8px 16px', color: '#fff', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>🎬 Présentation</button>
+            {activeTab === 'graphiques' && dashboardStep === 3 && (
+              <>
+                <button onClick={() => window.print()} className="no-print" style={{ background: 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)', border: 'none', borderRadius: '8px', padding: '8px 16px', color: '#fff', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>📄 PDF</button>
+                <button onClick={() => setPresentationMode(true)} className="no-print" style={{ background: 'linear-gradient(135deg, #9c27b0 0%, #ba68c8 100%)', border: 'none', borderRadius: '8px', padding: '8px 16px', color: '#fff', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>🎬 Présentation</button>
+              </>
+            )}
             <span style={{ background: isAdmin ? 'rgba(255,193,7,0.15)' : 'rgba(0,217,255,0.15)', color: isAdmin ? '#ffc107' : '#00d9ff', padding: '6px 14px', borderRadius: '20px', fontSize: '13px' }}>{isAdmin ? '👑 Ludo' : '👤 Utilisateur'}</span>
             <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px' }}>{currentUser.name}</span>
             <button onClick={handleLogout} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '8px 16px', color: 'rgba(255,255,255,0.7)', fontSize: '13px', cursor: 'pointer' }}>Déconnexion</button>
@@ -2807,7 +2852,7 @@ Règles:
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Association</label>
                   <select value={benchmarkAssocId} onChange={(e) => setBenchmarkAssocId(e.target.value)} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="">-- Choisir --</option>
-                    {dashboardAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                    {firebaseAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
                   </select>
                 </div>
                 <div>
@@ -2833,8 +2878,43 @@ Règles:
                   <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>👆 Sélectionnez une association</p>
                 </div>
               ) : (() => {
-                const selectedAssoc = dashboardAssociations.find(a => a.id === benchmarkAssocId);
-                if (!selectedAssoc) return null;
+                // Trouver l'association Firebase
+                const firebaseAssoc = firebaseAssociations.find(a => a.id === benchmarkAssocId);
+                if (!firebaseAssoc) return null;
+                
+                // Mapper le type pour correspondre aux clés de campagnes
+                const campagneKey = benchmarkType === 'fin_annee' ? 'fa' : benchmarkType;
+                const campagneData = firebaseAssoc.campagnes?.[campagneKey];
+                
+                // Vérifier si l'asso a des données pour ce type
+                if (!campagneData || (!campagneData.collecte2024 && !campagneData.collecte2025)) {
+                  const typeLabel = benchmarkType === 'fin_annee' ? 'Fin d\'année (FA)' : benchmarkType === 'ifi' ? 'IFI' : 'Annuelle';
+                  return (
+                    <div style={{ background: 'rgba(255,152,0,0.1)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,152,0,0.3)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
+                      <h3 style={{ color: '#ffb74d', fontSize: '18px', margin: '0 0 12px' }}>Analyse non disponible</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px', margin: 0 }}>
+                        <strong>{firebaseAssoc.nom}</strong> n'a pas de données renseignées pour la campagne <strong>{typeLabel}</strong>.
+                      </p>
+                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px', marginTop: '12px' }}>
+                        Ajoutez des données via "Ajouter des stats" ou choisissez un autre type de collecte.
+                      </p>
+                    </div>
+                  );
+                }
+                
+                // Créer l'objet selectedAssoc avec les données de la campagne
+                const selectedAssoc = {
+                  id: `${firebaseAssoc.id}-${campagneKey}`,
+                  visibleId: firebaseAssoc.id,
+                  nom: firebaseAssoc.nom,
+                  categorie: firebaseAssoc.secteur,
+                  typeCollecte: benchmarkType,
+                  collecte2024: campagneData.collecte2024 || 0,
+                  collecte2025: campagneData.collecte2025 || 0,
+                  dons2024: campagneData.dons2024 || 0,
+                  dons2025: campagneData.dons2025 || 0
+                };
                 
                 const filterByMontant = (a) => {
                   if (benchmarkMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
