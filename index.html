@@ -2496,7 +2496,7 @@ Règles:
                             </button>
                           </div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '160px' }}>
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '180px' }}>
                           {trajectory.map((item, i) => {
                             const maxCollecte = trajectory[trajectory.length - 1].collecte;
                             const height = (item.collecte / maxCollecte) * 100;
@@ -2506,31 +2506,32 @@ Règles:
                                 <div style={{ 
                                   background: colors[i], 
                                   width: '100%', 
-                                  height: `${Math.max(height, 35)}%`, 
+                                  height: `${Math.max(height, 40)}%`, 
                                   borderRadius: '8px 8px 0 0', 
-                                  minHeight: '50px',
+                                  minHeight: '70px',
                                   display: 'flex',
                                   flexDirection: 'column',
                                   alignItems: 'center',
                                   justifyContent: 'center',
-                                  padding: '4px'
+                                  padding: '8px 4px'
                                 }}>
                                   <p style={{ 
-                                    color: i >= 4 ? '#000' : '#fff', 
-                                    fontSize: '14px', 
+                                    color: '#fff', 
+                                    fontSize: '18px', 
                                     fontWeight: '800', 
                                     margin: 0,
-                                    textShadow: i >= 4 ? 'none' : '0 1px 2px rgba(0,0,0,0.3)'
+                                    textShadow: '0 2px 4px rgba(0,0,0,0.5)'
                                   }}>
                                     {(item.collecte / 1000000).toFixed(2)}
                                   </p>
                                   <p style={{ 
-                                    color: i >= 4 ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.7)', 
-                                    fontSize: '9px', 
+                                    color: 'rgba(255,255,255,0.85)', 
+                                    fontSize: '11px', 
+                                    fontWeight: '600',
                                     margin: 0 
                                   }}>M€</p>
                                 </div>
-                                <p style={{ color: colors[i], fontSize: '12px', fontWeight: '700', margin: '6px 0 0' }}>{item.year}</p>
+                                <p style={{ color: colors[i], fontSize: '13px', fontWeight: '700', margin: '8px 0 0' }}>{item.year}</p>
                               </div>
                             );
                           })}
