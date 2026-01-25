@@ -121,6 +121,7 @@ function App() {
   const [showForm, setShowForm] = useState(false);
   const [filterCategorie, setFilterCategorie] = useState('all');
   const [searchClient, setSearchClient] = useState('');
+  const [evolComparison, setEvolComparison] = useState({}); // { 'clientId_campagneType': { from: '2023', to: '2024' } }
   const [deleteId, setDeleteId] = useState(null);
   const [deleteClientId, setDeleteClientId] = useState(null);
   const [deleteClientName, setDeleteClientName] = useState('');
@@ -2546,33 +2547,74 @@ Règles:
                               
                               return (
                                 <div key={type} style={{ background: bgColor, borderRadius: '12px', padding: '18px', border: `1px solid ${borderColor}` }}>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                                    <p style={{ color: accentColor, fontSize: '13px', fontWeight: '600', margin: 0 }}>{emoji} {label}</p>
-                                    {data.evolution && (
-                                      <span style={{ 
-                                        color: parseFloat(data.evolution) >= 0 ? '#4caf50' : '#ff5252', 
-                                        fontSize: '18px', 
-                                        fontWeight: '700' 
-                                      }}>
-                                        {parseFloat(data.evolution) >= 0 ? '+' : ''}{data.evolution}%
-                                      </span>
-                                    )}
-                                  </div>
-                                  
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '8px' }}>
-                                    {['2025', '2024', '2023', '2022', '2021', '2020'].map(year => {
-                                      const collecte = data[`collecte${year}`];
-                                      const dons = data[`dons${year}`];
-                                      if (!collecte && collecte !== 0) return null;
-                                      return (
-                                        <div key={year} style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '10px' }}>
-                                          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px', textTransform: 'uppercase' }}>{year}</p>
-                                          <p style={{ color: year === '2025' ? '#4caf50' : '#fff', fontSize: '13px', fontWeight: '600', margin: '0 0 2px' }}>{formatMontant(collecte)}</p>
-                                          {dons > 0 && <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: 0 }}>{formatNumber(dons)} dons</p>}
+                                  {(() => {
+                                    // Trouver les années disponibles (ordre chronologique: ancien → récent)
+                                    const availableYears = ['2020', '2021', '2022', '2023', '2024', '2025'].filter(y => data[`collecte${y}`] || data[`collecte${y}`] === 0);
+                                    const compKey = `${asso.id}_${type}`;
+                                    const lastTwo = availableYears.slice(-2);
+                                    
+                                    // Utiliser la sélection personnalisée ou les 2 dernières années par défaut
+                                    const fromYear = evolComparison[compKey]?.from || (lastTwo.length >= 2 ? lastTwo[0] : null);
+                                    const toYear = evolComparison[compKey]?.to || (lastTwo.length >= 2 ? lastTwo[1] : null);
+                                    
+                                    const collecteFrom = fromYear ? data[`collecte${fromYear}`] : 0;
+                                    const collecteTo = toYear ? data[`collecte${toYear}`] : 0;
+                                    const customEvol = collecteFrom > 0 ? ((collecteTo - collecteFrom) / collecteFrom * 100).toFixed(1) : null;
+                                    
+                                    return (
+                                      <>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+                                          <p style={{ color: accentColor, fontSize: '13px', fontWeight: '600', margin: 0 }}>{emoji} {label}</p>
+                                          
+                                          {availableYears.length >= 2 && (
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                              <select 
+                                                value={fromYear || ''}
+                                                onChange={(e) => setEvolComparison({...evolComparison, [compKey]: { ...evolComparison[compKey], from: e.target.value, to: toYear }})}
+                                                style={{ padding: '4px 8px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: '#fff', fontSize: '12px', cursor: 'pointer', outline: 'none' }}
+                                              >
+                                                {availableYears.map(y => <option key={y} value={y}>{y}</option>)}
+                                              </select>
+                                              <span style={{ color: 'rgba(255,255,255,0.3)', fontSize: '12px' }}>→</span>
+                                              <select 
+                                                value={toYear || ''}
+                                                onChange={(e) => setEvolComparison({...evolComparison, [compKey]: { ...evolComparison[compKey], from: fromYear, to: e.target.value }})}
+                                                style={{ padding: '4px 8px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: '#fff', fontSize: '12px', cursor: 'pointer', outline: 'none' }}
+                                              >
+                                                {availableYears.map(y => <option key={y} value={y}>{y}</option>)}
+                                              </select>
+                                              {customEvol !== null && (
+                                                <span style={{ 
+                                                  color: parseFloat(customEvol) >= 0 ? '#4caf50' : '#ff5252', 
+                                                  fontSize: '16px', 
+                                                  fontWeight: '700',
+                                                  marginLeft: '6px'
+                                                }}>
+                                                  {parseFloat(customEvol) >= 0 ? '+' : ''}{customEvol}%
+                                                </span>
+                                              )}
+                                            </div>
+                                          )}
                                         </div>
-                                      );
-                                    })}
-                                  </div>
+                                        
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '8px' }}>
+                                          {availableYears.map(year => {
+                                            const collecte = data[`collecte${year}`];
+                                            const dons = data[`dons${year}`];
+                                            const isLatest = year === availableYears[availableYears.length - 1];
+                                            const isSelected = year === fromYear || year === toYear;
+                                            return (
+                                              <div key={year} style={{ background: isSelected ? 'rgba(0,217,255,0.15)' : 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '10px', border: isSelected ? '1px solid rgba(0,217,255,0.3)' : '1px solid transparent', transition: 'all 0.2s' }}>
+                                                <p style={{ color: isSelected ? '#00d9ff' : 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px', textTransform: 'uppercase', fontWeight: isSelected ? '600' : '400' }}>{year}</p>
+                                                <p style={{ color: isLatest ? '#4caf50' : '#fff', fontSize: '13px', fontWeight: '600', margin: '0 0 2px' }}>{formatMontant(collecte)}</p>
+                                                {dons > 0 && <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: 0 }}>{formatNumber(dons)} dons</p>}
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </>
+                                    );
+                                  })()}
                                 </div>
                               );
                             })}
