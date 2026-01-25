@@ -132,6 +132,9 @@ function App() {
   const [firebaseAssociations, setFirebaseAssociations] = useState([]);
   const [firebaseAssosLoading, setFirebaseAssosLoading] = useState(true);
   
+  // Mode clair pour les graphiques exportables
+  const [trajectoryLightMode, setTrajectoryLightMode] = useState(false);
+  
   // Popup de confirmation pour nouvelles associations
   const [pendingNewAssos, setPendingNewAssos] = useState([]); // [{originalName, correctedName, data, index}]
   const [showNewAssoConfirm, setShowNewAssoConfirm] = useState(false);
@@ -2670,18 +2673,41 @@ Règles:
                       </div>
                       
                       {/* Graphique trajectoire */}
-                      <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px' }}>
-                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '12px' }}>📈 Trajectoire de croissance</p>
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '120px' }}>
+                      <div id="trajectory-chart" style={{ background: trajectoryLightMode ? '#f5f5f5' : 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', position: 'relative', transition: 'all 0.3s' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                          <p style={{ color: trajectoryLightMode ? '#333' : 'rgba(255,255,255,0.6)', fontSize: '13px', margin: 0, fontWeight: '600' }}>📈 Trajectoire de croissance</p>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button onClick={() => setTrajectoryLightMode(!trajectoryLightMode)} title={trajectoryLightMode ? "Mode sombre" : "Mode clair"} style={{ width: '32px', height: '32px', background: trajectoryLightMode ? '#333' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{trajectoryLightMode ? '🌙' : '☀️'}</button>
+                            <button onClick={() => copyBlockAsImage('trajectory-chart')} title="Copier l'image" style={{ width: '32px', height: '32px', background: trajectoryLightMode ? '#e0e0e0' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: trajectoryLightMode ? '#333' : '#fff', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📋</button>
+                            <button onClick={() => downloadBlockAsImage('trajectory-chart', 'trajectoire-croissance.png')} title="Télécharger" style={{ width: '32px', height: '32px', background: trajectoryLightMode ? '#e0e0e0' : 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', color: trajectoryLightMode ? '#333' : '#fff', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📥</button>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', height: '180px' }}>
                           {trajectory.map((item, i) => {
                             const maxCollecte = trajectory[trajectory.length - 1].collecte;
                             const height = (item.collecte / maxCollecte) * 100;
                             const colors = ['#00d9ff', '#ba68c8', '#9c27b0', '#ff9800', '#ff5722', '#ffc107'];
                             return (
                               <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                <div style={{ background: colors[i], width: '100%', height: `${height}px`, borderRadius: '6px 6px 0 0', minHeight: '20px' }}></div>
-                                <p style={{ color: colors[i], fontSize: '11px', fontWeight: '700', margin: '6px 0 2px' }}>{item.year}</p>
-                                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '9px', margin: 0 }}>{(item.collecte / 1000000).toFixed(2)}M€</p>
+                                <div style={{ 
+                                  background: colors[i], 
+                                  width: '100%', 
+                                  height: `${Math.max(height, 30)}%`, 
+                                  borderRadius: '8px 8px 0 0', 
+                                  minHeight: '60px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  padding: '8px 4px',
+                                  boxSizing: 'border-box'
+                                }}>
+                                  <p style={{ color: i >= 3 ? '#000' : '#fff', fontSize: '18px', fontWeight: '800', margin: '0 0 2px', textShadow: i >= 3 ? 'none' : '0 1px 2px rgba(0,0,0,0.3)' }}>
+                                    {(item.collecte / 1000000).toFixed(2)}
+                                  </p>
+                                  <p style={{ color: i >= 3 ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.8)', fontSize: '10px', fontWeight: '600', margin: 0 }}>M€</p>
+                                </div>
+                                <p style={{ color: trajectoryLightMode ? '#333' : colors[i], fontSize: '14px', fontWeight: '700', margin: '8px 0 0' }}>{item.year}</p>
                               </div>
                             );
                           })}
