@@ -200,6 +200,29 @@ function App() {
       });
     return () => unsubscribe();
   }, []);
+
+  // Transformer les données Firebase en format plat pour le dashboard
+  const dashboardAssociations = React.useMemo(() => {
+    const result = [];
+    firebaseAssociations.forEach(asso => {
+      const campagnes = asso.campagnes || {};
+      Object.entries(campagnes).forEach(([type, data]) => {
+        const mappedType = type === 'fa' ? 'fin_annee' : type;
+        result.push({
+          id: `${asso.id}-${type}`,
+          visibleId: asso.id,
+          nom: asso.nom,
+          categorie: asso.secteur,
+          typeCollecte: mappedType,
+          collecte2024: data.collecte2024 || 0,
+          collecte2025: data.collecte2025 || 0,
+          dons2024: data.dons2024 || 0,
+          dons2025: data.dons2025 || 0
+        });
+      });
+    });
+    return result;
+  }, [firebaseAssociations]);
   
   const [formNom, setFormNom] = useState('');
   const [formCategorie, setFormCategorie] = useState(CATEGORIES[0]);
@@ -1888,7 +1911,7 @@ Règles:
                     </div>
                   </div>
               {(() => {
-                const graphAssociations = associations.filter(a => {
+                const graphAssociations = dashboardAssociations.filter(a => {
                   if (a.typeCollecte !== graphFilterType) return false;
                   if (graphFilterMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
                   if (graphFilterMontant === 'plus_1m' && a.collecte2024 < 1000000) return false;
@@ -2092,7 +2115,7 @@ Règles:
                 </div>
               </div>
               {(() => {
-                const comparatifAssociations = associations.filter(a => {
+                const comparatifAssociations = dashboardAssociations.filter(a => {
                   if (a.typeCollecte !== graphFilterType) return false;
                   if (graphFilterMontant === 'moins_1m' && a.collecte2024 >= 1000000) return false;
                   if (graphFilterMontant === 'plus_1m' && a.collecte2024 < 1000000) return false;
@@ -2138,7 +2161,7 @@ Règles:
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Association</label>
                   <select value={benchmarkAssocId} onChange={(e) => setBenchmarkAssocId(e.target.value)} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="">-- Choisir --</option>
-                    {associations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                    {dashboardAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
                   </select>
                 </div>
                 <div>
@@ -2164,7 +2187,7 @@ Règles:
                   <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>👆 Sélectionnez une association</p>
                 </div>
               ) : (() => {
-                const selectedAssoc = associations.find(a => a.id === parseInt(benchmarkAssocId));
+                const selectedAssoc = dashboardAssociations.find(a => a.id === benchmarkAssocId);
                 if (!selectedAssoc) return null;
                 
                 const filterByMontant = (a) => {
@@ -2173,7 +2196,7 @@ Règles:
                   return true;
                 };
                 
-                const assocsSameType = associations.filter(a => a.typeCollecte === benchmarkType && a.id !== selectedAssoc.id && filterByMontant(a));
+                const assocsSameType = dashboardAssociations.filter(a => a.typeCollecte === benchmarkType && a.id !== selectedAssoc.id && filterByMontant(a));
                 const assocsSameCategorie = assocsSameType.filter(a => a.categorie === selectedAssoc.categorie);
                 
                 const calcEvol = (a) => a.collecte2024 > 0 ? ((a.collecte2025 - a.collecte2024) / a.collecte2024 * 100) : 0;
@@ -2417,7 +2440,7 @@ Règles:
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Client</label>
                   <select value={projectionClientId} onChange={(e) => { setProjectionClientId(e.target.value); setProjectionLaunched(false); }} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="">-- Sélectionner un client --</option>
-                    {associations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                    {dashboardAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
                   </select>
                 </div>
                 <div>
@@ -2435,7 +2458,7 @@ Règles:
                   <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>👆 Sélectionnez un client pour voir ses projections</p>
                 </div>
               ) : (() => {
-                const selectedClient = associations.find(a => a.id === parseInt(projectionClientId));
+                const selectedClient = dashboardAssociations.find(a => a.id === projectionClientId);
                 const hasData = selectedClient && selectedClient.typeCollecte === projectionType && selectedClient.collecte2024 > 0;
                 
                 if (!hasData) {
@@ -2475,7 +2498,7 @@ Règles:
                       <div style={{ fontSize: '72px', marginBottom: '24px' }}>🚀</div>
                       <h3 style={{ color: '#fff', fontSize: '20px', marginBottom: '12px' }}>Prêt à lancer les projections ?</h3>
                       <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
-                        Client sélectionné : <strong style={{ color: '#00d9ff' }}>{associations.find(a => a.id === parseInt(projectionClientId))?.nom}</strong>
+                        Client sélectionné : <strong style={{ color: '#00d9ff' }}>{dashboardAssociations.find(a => a.id === projectionClientId)?.nom}</strong>
                       </p>
                       <button 
                         onClick={() => {
@@ -2513,7 +2536,7 @@ Règles:
                 }
                 
                 // projectionLaunched est true, on affiche les résultats
-                const client = associations.find(a => a.id === parseInt(projectionClientId));
+                const client = dashboardAssociations.find(a => a.id === projectionClientId);
                 if (!client) return null;
                 
                 // Calcul évolution 2024→2025
