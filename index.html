@@ -65,9 +65,49 @@
       .mobile-nav { display: none !important; }
       .header-mobile { display: none !important; }
     }
+    /* SPLASH SCREEN */
+    #splash {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0a1628 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 999999; transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; }
+    #splash-logo {
+      width: 100px; height: 100px;
+      background: linear-gradient(135deg, #00d9ff 0%, #0066ff 100%);
+      border-radius: 24px; display: flex; align-items: center; justify-content: center;
+      font-size: 50px; margin-bottom: 30px;
+      animation: splash-pulse 2s ease-in-out infinite;
+      box-shadow: 0 20px 60px rgba(0,217,255,0.4);
+    }
+    @keyframes splash-pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 20px 60px rgba(0,217,255,0.4); }
+      50% { transform: scale(1.05); box-shadow: 0 25px 80px rgba(0,217,255,0.6); }
+    }
+    #splash-title { color: #fff; font-size: 32px; font-weight: 700; margin-bottom: 10px; }
+    #splash-title span { background: linear-gradient(135deg, #00d9ff, #0099ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    #splash-subtitle { color: rgba(255,255,255,0.5); font-size: 14px; margin-bottom: 40px; }
+    #splash-loader { display: flex; gap: 8px; }
+    #splash-loader span { width: 12px; height: 12px; background: #00d9ff; border-radius: 50%; animation: splash-bounce 1.4s ease-in-out infinite; }
+    #splash-loader span:nth-child(1) { animation-delay: 0s; }
+    #splash-loader span:nth-child(2) { animation-delay: 0.2s; }
+    #splash-loader span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes splash-bounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
   </style>
 </head>
 <body>
+  <!-- SPLASH SCREEN -->
+  <div id="splash">
+    <div id="splash-logo">📊</div>
+    <h1 id="splash-title">Compar<span>Asso</span></h1>
+    <p id="splash-subtitle">Chargement en cours...</p>
+    <div id="splash-loader"><span></span><span></span><span></span></div>
+  </div>
+  
   <div id="root"></div>
   <script type="text/babel">
 const { useState, useEffect } = React;
@@ -204,22 +244,6 @@ function App() {
   const [multiAssosData, setMultiAssosData] = useState([]);
   const [analyzeTimer, setAnalyzeTimer] = useState(0);
   const [importBenchmarkType, setImportBenchmarkType] = useState(''); // 'ifi', 'fa', 'annuelle'
-  
-  // Modal personnalisé et validation
-  const [customModal, setCustomModal] = useState({ show: false, type: 'success', title: '', message: '', details: [] });
-  const [validationErrors, setValidationErrors] = useState({});
-  
-  const showSuccessModal = (title, message) => {
-    setCustomModal({ show: true, type: 'success', title, message, details: [], onConfirm: () => setCustomModal(m => ({...m, show: false})) });
-  };
-  
-  const showErrorModal = (title, message, details = []) => {
-    setCustomModal({ show: true, type: 'error', title, message, details, onConfirm: () => setCustomModal(m => ({...m, show: false})) });
-  };
-  
-  const showConfirmModal = (title, message, details, onConfirm) => {
-    setCustomModal({ show: true, type: 'warning', title, message, details, onConfirm: () => { setCustomModal(m => ({...m, show: false})); onConfirm(); }, onCancel: () => setCustomModal(m => ({...m, show: false})) });
-  };
   
   // Historique des benchmarks (Firebase)
   const [benchmarkHistory, setBenchmarkHistory] = useState([]);
@@ -2897,10 +2921,9 @@ Règles:
                                 } else {
                                   newData[index] = {...newData[index], clientId: '', nom: '', secteur: CATEGORIES[0], isNewClient: false};
                                 }
-                                setAddStatsMultiData(newData);
-                                setValidationErrors(v => ({...v, [`${index}_client`]: false}));
+                                setAddStatsMultiData(newData); 
                               }} 
-                              style={{ flex: 1, minWidth: '200px', padding: '12px 14px', background: validationErrors[`${index}_client`] ? 'rgba(255,82,82,0.15)' : 'rgba(255,255,255,0.05)', border: validationErrors[`${index}_client`] ? '2px solid #ff5252' : asso.isNewClient ? '2px solid rgba(255,193,7,0.3)' : '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}
+                              style={{ flex: 1, minWidth: '200px', padding: '12px 14px', background: 'rgba(255,255,255,0.05)', border: asso.isNewClient ? '2px solid rgba(255,193,7,0.3)' : '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}
                             >
                               <option value="">-- Sélectionner --</option>
                               {firebaseAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
@@ -2909,7 +2932,7 @@ Règles:
                             
                             {asso.isNewClient && (
                               <>
-                                <input type="text" placeholder="Nom du nouveau client" value={asso.nom || ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].nom = e.target.value; setAddStatsMultiData(newData); setValidationErrors(v => ({...v, [`${index}_nom`]: false})); }} style={{ flex: 1, minWidth: '180px', padding: '12px 14px', background: validationErrors[`${index}_nom`] ? 'rgba(255,82,82,0.15)' : 'rgba(255,193,7,0.1)', border: validationErrors[`${index}_nom`] ? '2px solid #ff5252' : '2px solid rgba(255,193,7,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} />
+                                <input type="text" placeholder="Nom du nouveau client" value={asso.nom || ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].nom = e.target.value; setAddStatsMultiData(newData); }} style={{ flex: 1, minWidth: '180px', padding: '12px 14px', background: 'rgba(255,193,7,0.1)', border: '2px solid rgba(255,193,7,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} />
                                 <select value={asso.secteur || CATEGORIES[0]} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].secteur = e.target.value; setAddStatsMultiData(newData); }} style={{ padding: '12px 14px', background: 'rgba(255,193,7,0.1)', border: '2px solid rgba(255,193,7,0.3)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer' }}>
                                   {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                                 </select>
@@ -2930,16 +2953,16 @@ Règles:
                           
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
                             <div>
-                              <label style={{ display: 'block', color: validationErrors[`${index}_collecte2024`] ? '#ff5252' : '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024 *</label>
-                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2024 ? formatNumber(asso.collecte2024) + ' €' : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2024 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); setValidationErrors(v => ({...v, [`${index}_collecte2024`]: false})); }} style={{ width: '100%', padding: '10px', background: validationErrors[`${index}_collecte2024`] ? 'rgba(255,82,82,0.15)' : 'rgba(0,217,255,0.1)', border: validationErrors[`${index}_collecte2024`] ? '2px solid #ff5252' : '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                              <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024 *</label>
+                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2024 ? formatNumber(asso.collecte2024) + ' €' : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2024 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                             </div>
                             <div>
                               <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Dons 2024</label>
                               <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0" value={asso.dons2024 ? formatNumber(asso.dons2024) : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].dons2024 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                             </div>
                             <div>
-                              <label style={{ display: 'block', color: validationErrors[`${index}_collecte2025`] ? '#ff5252' : '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Collecte 2025 *</label>
-                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2025 ? formatNumber(asso.collecte2025) + ' €' : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2025 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); setValidationErrors(v => ({...v, [`${index}_collecte2025`]: false})); }} style={{ width: '100%', padding: '10px', background: validationErrors[`${index}_collecte2025`] ? 'rgba(255,82,82,0.15)' : 'rgba(76,175,80,0.1)', border: validationErrors[`${index}_collecte2025`] ? '2px solid #ff5252' : '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                              <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Collecte 2025 *</label>
+                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2025 ? formatNumber(asso.collecte2025) + ' €' : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2025 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                             </div>
                             <div>
                               <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Dons 2025</label>
@@ -2951,41 +2974,8 @@ Règles:
 
                       <button 
                         onClick={async () => {
-                          // VALIDATION DES CHAMPS
-                          const errors = {};
-                          const errorMessages = [];
-                          
-                          addStatsMultiData.forEach((asso, index) => {
-                            if (!asso.clientId || asso.clientId === '') {
-                              errors[`${index}_client`] = true;
-                              errorMessages.push(`Ligne ${index + 1} : Client non sélectionné`);
-                            }
-                            if (asso.clientId === '__new__' && !asso.nom?.trim()) {
-                              errors[`${index}_nom`] = true;
-                              errorMessages.push(`Ligne ${index + 1} : Nom du nouveau client manquant`);
-                            }
-                            if (!asso.collecte2024 || asso.collecte2024 === '0' || asso.collecte2024 === '') {
-                              errors[`${index}_collecte2024`] = true;
-                              errorMessages.push(`Ligne ${index + 1} : Collecte 2024 manquante`);
-                            }
-                            if (!asso.collecte2025 || asso.collecte2025 === '0' || asso.collecte2025 === '') {
-                              errors[`${index}_collecte2025`] = true;
-                              errorMessages.push(`Ligne ${index + 1} : Collecte 2025 manquante`);
-                            }
-                          });
-                          
-                          if (Object.keys(errors).length > 0) {
-                            setValidationErrors(errors);
-                            showErrorModal('Champs obligatoires manquants', 'Veuillez compléter tous les champs obligatoires.', errorMessages);
-                            return;
-                          }
-                          setValidationErrors({});
-                          
                           const validAssos = addStatsMultiData.filter(a => (a.clientId && a.clientId !== '__new__') || (a.isNewClient && a.nom?.trim()));
-                          if (validAssos.length === 0) { 
-                            showErrorModal('Aucun client', 'Veuillez sélectionner au moins un client.', []);
-                            return; 
-                          }
+                          if (validAssos.length === 0) { alert('Veuillez sélectionner au moins un client'); return; }
                           
                           // Séparer les clients existants et les nouveaux
                           const newClients = validAssos.filter(a => a.isNewClient && a.nom?.trim());
@@ -4785,8 +4775,7 @@ Règles:
           <style>{`
             @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
             @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-            @keyframes modalPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
-            @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+            @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
           `}</style>
           <div style={{ 
             background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)', 
@@ -4794,17 +4783,15 @@ Règles:
             padding: '0', 
             maxWidth: '450px', 
             width: '100%', 
-            border: customModal.type === 'success' ? '2px solid rgba(76,175,80,0.4)' : customModal.type === 'error' ? '2px solid rgba(255,82,82,0.4)' : '2px solid rgba(255,152,0,0.4)',
-            boxShadow: customModal.type === 'success' ? '0 25px 80px rgba(76,175,80,0.3)' : customModal.type === 'error' ? '0 25px 80px rgba(255,82,82,0.3)' : '0 25px 80px rgba(255,152,0,0.3)',
+            border: customModal.type === 'success' ? '2px solid rgba(76,175,80,0.4)' : '2px solid rgba(255,152,0,0.4)',
+            boxShadow: customModal.type === 'success' ? '0 25px 80px rgba(76,175,80,0.3)' : '0 25px 80px rgba(255,152,0,0.3)',
             overflow: 'hidden',
-            animation: customModal.type === 'error' ? 'slideUp 0.3s ease, shake 0.5s ease' : 'slideUp 0.3s ease'
+            animation: 'slideUp 0.3s ease'
           }}>
             {/* Header avec icône */}
             <div style={{ 
               background: customModal.type === 'success' 
                 ? 'linear-gradient(135deg, rgba(76,175,80,0.2) 0%, rgba(129,199,132,0.1) 100%)' 
-                : customModal.type === 'error'
-                ? 'linear-gradient(135deg, rgba(255,82,82,0.2) 0%, rgba(255,82,82,0.1) 100%)'
                 : 'linear-gradient(135deg, rgba(255,152,0,0.2) 0%, rgba(255,193,7,0.1) 100%)',
               padding: '32px 24px',
               textAlign: 'center'
@@ -4813,8 +4800,6 @@ Règles:
                 width: '80px', height: '80px', 
                 background: customModal.type === 'success' 
                   ? 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)' 
-                  : customModal.type === 'error'
-                  ? 'linear-gradient(135deg, #ff5252 0%, #ff1744 100%)'
                   : 'linear-gradient(135deg, #ff9800 0%, #ffc107 100%)',
                 borderRadius: '50%', 
                 margin: '0 auto 20px', 
@@ -4822,12 +4807,10 @@ Règles:
                 fontSize: '40px',
                 boxShadow: customModal.type === 'success' 
                   ? '0 10px 40px rgba(76,175,80,0.4)' 
-                  : customModal.type === 'error'
-                  ? '0 10px 40px rgba(255,82,82,0.4)'
                   : '0 10px 40px rgba(255,152,0,0.4)',
-                animation: customModal.type === 'success' ? 'modalPulse 2s ease infinite' : 'none'
+                animation: customModal.type === 'success' ? 'pulse 2s ease infinite' : 'none'
               }}>
-                {customModal.type === 'success' ? '✓' : customModal.type === 'error' ? '✕' : '⚠️'}
+                {customModal.type === 'success' ? '✓' : '⚠️'}
               </div>
               <h3 style={{ 
                 color: '#fff', 
@@ -4909,8 +4892,6 @@ Règles:
                   padding: '14px 24px', 
                   background: customModal.type === 'success' 
                     ? 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)' 
-                    : customModal.type === 'error'
-                    ? 'linear-gradient(135deg, #ff5252 0%, #ff1744 100%)'
                     : 'linear-gradient(135deg, #ff9800 0%, #ffc107 100%)', 
                   border: 'none', 
                   borderRadius: '12px', 
@@ -4920,15 +4901,13 @@ Règles:
                   cursor: 'pointer',
                   boxShadow: customModal.type === 'success' 
                     ? '0 4px 15px rgba(76,175,80,0.4)' 
-                    : customModal.type === 'error'
-                    ? '0 4px 15px rgba(255,82,82,0.4)'
                     : '0 4px 15px rgba(255,152,0,0.4)',
                   transition: 'all 0.2s ease'
                 }}
                 onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
                 onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
               >
-                {customModal.type === 'success' || customModal.type === 'error' ? 'OK' : 'Confirmer'}
+                {customModal.type === 'success' ? 'OK' : 'Confirmer'}
               </button>
             </div>
           </div>
@@ -4938,7 +4917,16 @@ Règles:
   );
 }
 
-ReactDOM.render(<App />, document.getElementById('root'));
+// Fonction pour cacher le splash
+function hideSplash() {
+  const splash = document.getElementById('splash');
+  if (splash) {
+    splash.classList.add('hidden');
+    setTimeout(() => splash.remove(), 500);
+  }
+}
+
+ReactDOM.render(<App />, document.getElementById('root'), hideSplash);
   </script>
 </body>
 </html>
