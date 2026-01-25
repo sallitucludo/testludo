@@ -7,6 +7,24 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script>
+    // Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyCysnpV9xaNl8cxdtQ8cAmrMY6jja7VYCM",
+      authDomain: "test-asso-46e78.firebaseapp.com",
+      projectId: "test-asso-46e78",
+      storageBucket: "test-asso-46e78.firebasestorage.app",
+      messagingSenderId: "657001275578",
+      appId: "1:657001275578:web:4ad5e045600965dced6283",
+      measurementId: "G-ZHJR60BREG"
+    };
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+  </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Segoe UI', -apple-system, sans-serif; overflow-x: hidden; }
@@ -128,12 +146,29 @@ function App() {
   const [analyzeTimer, setAnalyzeTimer] = useState(0);
   const [importBenchmarkType, setImportBenchmarkType] = useState(''); // 'ifi', 'fa', 'annuelle'
   
-  // Historique des benchmarks
-  const [benchmarkHistory, setBenchmarkHistory] = useState(() => {
-    const saved = localStorage.getItem('benchmarkHistory');
-    return saved ? JSON.parse(saved) : [];
-  });
+  // Historique des benchmarks (Firebase)
+  const [benchmarkHistory, setBenchmarkHistory] = useState([]);
+  const [benchmarkLoading, setBenchmarkLoading] = useState(true);
   const [showBenchmarkDetail, setShowBenchmarkDetail] = useState(null);
+
+  // Charger les benchmarks depuis Firebase au démarrage
+  React.useEffect(() => {
+    const unsubscribe = db.collection('benchmarks')
+      .orderBy('date', 'desc')
+      .limit(50)
+      .onSnapshot((snapshot) => {
+        const benchmarks = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setBenchmarkHistory(benchmarks);
+        setBenchmarkLoading(false);
+      }, (error) => {
+        console.error('Erreur Firebase:', error);
+        setBenchmarkLoading(false);
+      });
+    return () => unsubscribe();
+  }, []);
   
   const [formNom, setFormNom] = useState('');
   const [formCategorie, setFormCategorie] = useState(CATEGORIES[0]);
@@ -305,10 +340,9 @@ Règles:
     setMultiAssosData(updated);
   };
 
-  // Sauvegarder un benchmark dans l'historique
-  const saveBenchmark = (benchmarkData) => {
+  // Sauvegarder un benchmark dans Firebase
+  const saveBenchmark = async (benchmarkData) => {
     const newBenchmark = {
-      id: Date.now(),
       date: new Date().toISOString(),
       user: currentUser?.name || 'Anonyme',
       type: benchmarkData.type || '',
@@ -319,16 +353,23 @@ Règles:
       secteurs: benchmarkData.secteurs || [],
       assos: benchmarkData.assos || []
     };
-    const updated = [newBenchmark, ...benchmarkHistory].slice(0, 50); // Garde les 50 derniers
-    setBenchmarkHistory(updated);
-    localStorage.setItem('benchmarkHistory', JSON.stringify(updated));
-    return newBenchmark.id;
+    try {
+      const docRef = await db.collection('benchmarks').add(newBenchmark);
+      return docRef.id;
+    } catch (error) {
+      console.error('Erreur sauvegarde Firebase:', error);
+      alert('Erreur lors de la sauvegarde');
+      return null;
+    }
   };
 
-  const deleteBenchmark = (id) => {
-    const updated = benchmarkHistory.filter(b => b.id !== id);
-    setBenchmarkHistory(updated);
-    localStorage.setItem('benchmarkHistory', JSON.stringify(updated));
+  const deleteBenchmark = async (id) => {
+    try {
+      await db.collection('benchmarks').doc(id).delete();
+    } catch (error) {
+      console.error('Erreur suppression Firebase:', error);
+      alert('Erreur lors de la suppression');
+    }
   };
 
   const handleLogin = () => {
@@ -1092,10 +1133,24 @@ Règles:
                 </>
               )}
 
-              {/* HISTORIQUE DES BENCHMARKS */}
-              {benchmarkHistory.length > 0 && (
-                <div style={{ marginTop: '40px', paddingTop: '32px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-                  <h3 style={{ fontSize: '18px', marginBottom: '20px', color: 'rgba(255,255,255,0.7)' }}>📚 Historique des benchmarks ({benchmarkHistory.length})</h3>
+              {/* HISTORIQUE DES BENCHMARKS (Firebase) */}
+              <div style={{ marginTop: '40px', paddingTop: '32px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                  <h3 style={{ fontSize: '18px', margin: 0, color: 'rgba(255,255,255,0.7)' }}>📚 Historique des benchmarks {benchmarkHistory.length > 0 && `(${benchmarkHistory.length})`}</h3>
+                  <span style={{ background: 'rgba(255,152,0,0.15)', color: '#ffb74d', padding: '4px 10px', borderRadius: '6px', fontSize: '10px', fontWeight: '600' }}>🔥 Firebase</span>
+                </div>
+                
+                {benchmarkLoading ? (
+                  <div style={{ textAlign: 'center', padding: '40px', color: 'rgba(255,255,255,0.5)' }}>
+                    <div style={{ width: '24px', height: '24px', border: '2px solid #00d9ff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 12px' }}></div>
+                    Chargement des benchmarks...
+                  </div>
+                ) : benchmarkHistory.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '40px', color: 'rgba(255,255,255,0.4)' }}>
+                    <p style={{ fontSize: '14px' }}>Aucun benchmark sauvegardé</p>
+                    <p style={{ fontSize: '12px' }}>Créez votre premier benchmark ci-dessus !</p>
+                  </div>
+                ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {benchmarkHistory.map(bench => (
                       <div key={bench.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
@@ -1169,8 +1224,8 @@ Règles:
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </>
           )}
 
