@@ -220,6 +220,19 @@ function App() {
   const [currentPendingIndex, setCurrentPendingIndex] = useState(0);
   const [editingNewAssoName, setEditingNewAssoName] = useState('');
 
+  // Modals personnalisés pour remplacer alert/confirm
+  const [customModal, setCustomModal] = useState({ show: false, type: 'success', title: '', message: '', details: [], onConfirm: null, onCancel: null });
+  
+  // Fonction pour afficher un modal de succès
+  const showSuccessModal = (title, message) => {
+    setCustomModal({ show: true, type: 'success', title, message, details: [], onConfirm: () => setCustomModal({...customModal, show: false}), onCancel: null });
+  };
+  
+  // Fonction pour afficher un modal de confirmation
+  const showConfirmModal = (title, message, details, onConfirm) => {
+    setCustomModal({ show: true, type: 'warning', title, message, details, onConfirm: () => { setCustomModal({...customModal, show: false}); onConfirm(); }, onCancel: () => setCustomModal({...customModal, show: false}) });
+  };
+
   // Charger les benchmarks depuis Firebase au démarrage
   React.useEffect(() => {
     const unsubscribe = db.collection('benchmarks')
@@ -2952,45 +2965,59 @@ Règles:
                             }
                           }
                           
-                          // S'il y a des données existantes, demander confirmation
-                          if (clientsWithExistingData.length > 0) {
-                            const clientNames = clientsWithExistingData.map(c => `• ${c.nom} (${c.conflictingYears.join(', ')})`).join('\n');
-                            const confirmed = window.confirm(`⚠️ ATTENTION - Données existantes détectées !\n\nLes clients suivants ont déjà des données pour la campagne ${addStatsCampagne === 'fa' ? 'Fin d\'année' : addStatsCampagne === 'ifi' ? 'IFI' : 'Annuelle'} :\n\n${clientNames}\n\n🔄 Voulez-vous ÉCRASER les données existantes ?\n\nCliquez OK pour remplacer, Annuler pour abandonner.`);
-                            if (!confirmed) return;
-                          }
-                          
-                          // S'il y a des nouveaux clients, demander confirmation
-                          if (newClients.length > 0) {
-                            setAddStatsPendingData({ newClients: newClients.map(a => ({ ...a, confirmedName: a.nom.trim() })), existingClients });
-                            setAddStatsShowConfirm(true);
-                          } else {
-                            // Que des clients existants, sauvegarder directement
-                            setAddStatsSaving(true);
-                            let saved = 0, errors = 0;
-                            
-                            for (const asso of existingClients) {
-                              try {
-                                const campagneData = { 
-                                  collecte2024: parseFloat(asso.collecte2024) || 0, 
-                                  collecte2025: parseFloat(asso.collecte2025) || 0, 
-                                  dons2024: parseFloat(asso.dons2024) || 0, 
-                                  dons2025: parseFloat(asso.dons2025) || 0,
-                                  collecte2023: parseFloat(asso.collecte2023) || 0,
-                                  dons2023: parseFloat(asso.dons2023) || 0,
-                                  collecte2022: parseFloat(asso.collecte2022) || 0,
-                                  dons2022: parseFloat(asso.dons2022) || 0,
-                                  evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), 
-                                  lastUpdate: new Date().toISOString(), 
-                                  updatedBy: currentUser?.email || 'anonymous' 
-                                };
-                                await db.collection('associations_data').doc(asso.existingId).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
-                                saved++;
-                              } catch (e) { errors++; console.error(e); }
+                          // Fonction pour sauvegarder après confirmation
+                          const proceedWithSave = async () => {
+                            // S'il y a des nouveaux clients, demander confirmation
+                            if (newClients.length > 0) {
+                              setAddStatsPendingData({ newClients: newClients.map(a => ({ ...a, confirmedName: a.nom.trim() })), existingClients });
+                              setAddStatsShowConfirm(true);
+                            } else {
+                              // Que des clients existants, sauvegarder directement
+                              setAddStatsSaving(true);
+                              let saved = 0, errors = 0;
+                              
+                              for (const asso of existingClients) {
+                                try {
+                                  const campagneData = { 
+                                    collecte2024: parseFloat(asso.collecte2024) || 0, 
+                                    collecte2025: parseFloat(asso.collecte2025) || 0, 
+                                    dons2024: parseFloat(asso.dons2024) || 0, 
+                                    dons2025: parseFloat(asso.dons2025) || 0,
+                                    collecte2023: parseFloat(asso.collecte2023) || 0,
+                                    dons2023: parseFloat(asso.dons2023) || 0,
+                                    collecte2022: parseFloat(asso.collecte2022) || 0,
+                                    dons2022: parseFloat(asso.dons2022) || 0,
+                                    evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), 
+                                    lastUpdate: new Date().toISOString(), 
+                                    updatedBy: currentUser?.email || 'anonymous' 
+                                  };
+                                  await db.collection('associations_data').doc(asso.existingId).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
+                                  saved++;
+                                } catch (e) { errors++; console.error(e); }
+                              }
+                              
+                              showSuccessModal(
+                                'Enregistrement réussi !',
+                                `${saved} client${saved > 1 ? 's' : ''} mis à jour${errors > 0 ? ` (${errors} erreur${errors > 1 ? 's' : ''})` : ''}`
+                              );
+                              setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsNbAssos(1);
+                              setAddStatsSaving(false);
                             }
-                            
-                            alert(`✅ Terminé !\n${saved} client(s) mis à jour${errors > 0 ? `\n${errors} erreur(s)` : ''}`);
-                            setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsNbAssos(1);
-                            setAddStatsSaving(false);
+                          };
+                          
+                          // S'il y a des données existantes, demander confirmation avec le modal
+                          if (clientsWithExistingData.length > 0) {
+                            const details = clientsWithExistingData.map(c => `${c.nom} (${c.conflictingYears.join(', ')})`);
+                            const campagneName = addStatsCampagne === 'fa' ? 'Fin d\'année' : addStatsCampagne === 'ifi' ? 'IFI' : 'Annuelle';
+                            showConfirmModal(
+                              'Données existantes détectées',
+                              `Les clients suivants ont déjà des données pour la campagne ${campagneName}. Voulez-vous écraser ?`,
+                              details,
+                              proceedWithSave
+                            );
+                          } else {
+                            // Pas de conflit, sauvegarder directement
+                            proceedWithSave();
                           }
                         }}
                         disabled={addStatsSaving}
@@ -4695,6 +4722,157 @@ Règles:
           )}
         </main>
       </div>
+      
+      {/* MODAL PERSONNALISÉ - Remplace alert/confirm */}
+      {customModal.show && (
+        <div style={{ 
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, 
+          background: 'rgba(0,0,0,0.85)', 
+          display: 'flex', alignItems: 'center', justifyContent: 'center', 
+          zIndex: 99999, padding: '20px',
+          animation: 'fadeIn 0.2s ease'
+        }}>
+          <style>{`
+            @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+            @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+            @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+          `}</style>
+          <div style={{ 
+            background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)', 
+            borderRadius: '24px', 
+            padding: '0', 
+            maxWidth: '450px', 
+            width: '100%', 
+            border: customModal.type === 'success' ? '2px solid rgba(76,175,80,0.4)' : '2px solid rgba(255,152,0,0.4)',
+            boxShadow: customModal.type === 'success' ? '0 25px 80px rgba(76,175,80,0.3)' : '0 25px 80px rgba(255,152,0,0.3)',
+            overflow: 'hidden',
+            animation: 'slideUp 0.3s ease'
+          }}>
+            {/* Header avec icône */}
+            <div style={{ 
+              background: customModal.type === 'success' 
+                ? 'linear-gradient(135deg, rgba(76,175,80,0.2) 0%, rgba(129,199,132,0.1) 100%)' 
+                : 'linear-gradient(135deg, rgba(255,152,0,0.2) 0%, rgba(255,193,7,0.1) 100%)',
+              padding: '32px 24px',
+              textAlign: 'center'
+            }}>
+              <div style={{ 
+                width: '80px', height: '80px', 
+                background: customModal.type === 'success' 
+                  ? 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)' 
+                  : 'linear-gradient(135deg, #ff9800 0%, #ffc107 100%)',
+                borderRadius: '50%', 
+                margin: '0 auto 20px', 
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '40px',
+                boxShadow: customModal.type === 'success' 
+                  ? '0 10px 40px rgba(76,175,80,0.4)' 
+                  : '0 10px 40px rgba(255,152,0,0.4)',
+                animation: customModal.type === 'success' ? 'pulse 2s ease infinite' : 'none'
+              }}>
+                {customModal.type === 'success' ? '✓' : '⚠️'}
+              </div>
+              <h3 style={{ 
+                color: '#fff', 
+                fontSize: '22px', 
+                fontWeight: '700', 
+                margin: '0 0 8px',
+                letterSpacing: '-0.3px'
+              }}>
+                {customModal.title}
+              </h3>
+              <p style={{ 
+                color: 'rgba(255,255,255,0.7)', 
+                fontSize: '15px', 
+                margin: 0,
+                lineHeight: '1.5'
+              }}>
+                {customModal.message}
+              </p>
+            </div>
+            
+            {/* Détails (si présents) */}
+            {customModal.details && customModal.details.length > 0 && (
+              <div style={{ padding: '20px 24px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ 
+                  background: 'rgba(0,0,0,0.3)', 
+                  borderRadius: '12px', 
+                  padding: '16px',
+                  maxHeight: '150px',
+                  overflowY: 'auto'
+                }}>
+                  {customModal.details.map((detail, i) => (
+                    <div key={i} style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '10px',
+                      padding: '8px 0',
+                      borderBottom: i < customModal.details.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none'
+                    }}>
+                      <span style={{ fontSize: '16px' }}>📋</span>
+                      <span style={{ color: '#fff', fontSize: '14px', fontWeight: '500' }}>{detail}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {/* Boutons */}
+            <div style={{ 
+              padding: '20px 24px', 
+              display: 'flex', 
+              gap: '12px',
+              background: 'rgba(0,0,0,0.2)'
+            }}>
+              {customModal.onCancel && (
+                <button 
+                  onClick={customModal.onCancel}
+                  style={{ 
+                    flex: 1, 
+                    padding: '14px 24px', 
+                    background: 'rgba(255,255,255,0.1)', 
+                    border: '1px solid rgba(255,255,255,0.2)', 
+                    borderRadius: '12px', 
+                    color: '#fff', 
+                    fontSize: '15px', 
+                    fontWeight: '600', 
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease'
+                  }}
+                  onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
+                  onMouseOut={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
+                >
+                  Annuler
+                </button>
+              )}
+              <button 
+                onClick={customModal.onConfirm}
+                style={{ 
+                  flex: 1, 
+                  padding: '14px 24px', 
+                  background: customModal.type === 'success' 
+                    ? 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)' 
+                    : 'linear-gradient(135deg, #ff9800 0%, #ffc107 100%)', 
+                  border: 'none', 
+                  borderRadius: '12px', 
+                  color: '#fff', 
+                  fontSize: '15px', 
+                  fontWeight: '700', 
+                  cursor: 'pointer',
+                  boxShadow: customModal.type === 'success' 
+                    ? '0 4px 15px rgba(76,175,80,0.4)' 
+                    : '0 4px 15px rgba(255,152,0,0.4)',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+              >
+                {customModal.type === 'success' ? 'OK' : 'Confirmer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
