@@ -2458,18 +2458,79 @@ Règles:
                       </div>
                       
                       {/* Graphique trajectoire */}
-                      <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px' }}>
-                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '12px' }}>📈 Trajectoire de croissance</p>
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '120px' }}>
+                      <div id="trajectory-chart" style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: 0 }}>📈 Trajectoire de croissance</p>
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button 
+                              onClick={() => {
+                                const el = document.getElementById('trajectory-chart');
+                                if (el && window.html2canvas) {
+                                  html2canvas(el, { backgroundColor: '#1a1a2e' }).then(canvas => {
+                                    canvas.toBlob(blob => {
+                                      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                                      alert('✅ Graphique copié !');
+                                    });
+                                  });
+                                }
+                              }}
+                              style={{ padding: '4px 8px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                            >
+                              📋 Copier
+                            </button>
+                            <button 
+                              onClick={() => {
+                                const el = document.getElementById('trajectory-chart');
+                                if (el && window.html2canvas) {
+                                  html2canvas(el, { backgroundColor: '#1a1a2e' }).then(canvas => {
+                                    const link = document.createElement('a');
+                                    link.download = 'trajectoire-2030.png';
+                                    link.href = canvas.toDataURL('image/png');
+                                    link.click();
+                                  });
+                                }
+                              }}
+                              style={{ padding: '4px 8px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                            >
+                              📥 Télécharger
+                            </button>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '160px' }}>
                           {trajectory.map((item, i) => {
                             const maxCollecte = trajectory[trajectory.length - 1].collecte;
                             const height = (item.collecte / maxCollecte) * 100;
                             const colors = ['#00d9ff', '#ba68c8', '#9c27b0', '#ff9800', '#ff5722', '#ffc107'];
                             return (
                               <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                <div style={{ background: colors[i], width: '100%', height: `${height}px`, borderRadius: '6px 6px 0 0', minHeight: '20px' }}></div>
-                                <p style={{ color: colors[i], fontSize: '11px', fontWeight: '700', margin: '6px 0 2px' }}>{item.year}</p>
-                                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '9px', margin: 0 }}>{(item.collecte / 1000000).toFixed(2)}M€</p>
+                                <div style={{ 
+                                  background: colors[i], 
+                                  width: '100%', 
+                                  height: `${Math.max(height, 35)}%`, 
+                                  borderRadius: '8px 8px 0 0', 
+                                  minHeight: '50px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  padding: '4px'
+                                }}>
+                                  <p style={{ 
+                                    color: i >= 4 ? '#000' : '#fff', 
+                                    fontSize: '14px', 
+                                    fontWeight: '800', 
+                                    margin: 0,
+                                    textShadow: i >= 4 ? 'none' : '0 1px 2px rgba(0,0,0,0.3)'
+                                  }}>
+                                    {(item.collecte / 1000000).toFixed(2)}
+                                  </p>
+                                  <p style={{ 
+                                    color: i >= 4 ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.7)', 
+                                    fontSize: '9px', 
+                                    margin: 0 
+                                  }}>M€</p>
+                                </div>
+                                <p style={{ color: colors[i], fontSize: '12px', fontWeight: '700', margin: '6px 0 0' }}>{item.year}</p>
                               </div>
                             );
                           })}
