@@ -1743,22 +1743,50 @@ Règles:
                                 
                                 try {
                                   const base64 = addStatsImagePreview.split(',')[1];
+                                  const mediaType = addStatsImage?.type || 'image/png';
                                   const response = await fetch('https://misty-tooth-478d.sallitucludo.workers.dev', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({
-                                      image: base64,
-                                      prompt: `Analyse cette image et extrait les données pour UN SEUL client/association.
-Retourne un JSON avec: nom, secteur (parmi: Médical et secourisme, Social, Aide internationale, Enfance, Protection animale, Catholique, Autre), collecte2024, dons2024, collecte2025, dons2025.
-Format STRICT (juste le JSON, pas de markdown): {"nom":"...","secteur":"...","collecte2024":123456,"dons2024":1234,"collecte2025":234567,"dons2025":2345}`
+                                      model: 'claude-sonnet-4-20250514',
+                                      max_tokens: 4000,
+                                      messages: [{
+                                        role: 'user',
+                                        content: [
+                                          {
+                                            type: 'image',
+                                            source: { type: 'base64', media_type: mediaType, data: base64 }
+                                          },
+                                          {
+                                            type: 'text',
+                                            text: `Analyse cette image et extrait les données pour UN SEUL client/association.
+
+Retourne un JSON avec ces champs:
+- nom: nom du client/association
+- secteur: parmi (Médical et secourisme, Social, Aide internationale, Enfance, Protection animale, Catholique, Autre)
+- collecte2024: montant collecte 2024 (nombre entier sans espaces ni €)
+- dons2024: nombre de dons 2024 (nombre entier)
+- collecte2025: montant collecte 2025 (nombre entier sans espaces ni €)
+- dons2025: nombre de dons 2025 (nombre entier)
+
+Format STRICT (juste le JSON, pas de markdown ni backticks):
+{"nom":"...","secteur":"...","collecte2024":123456,"dons2024":1234,"collecte2025":234567,"dons2025":2345}`
+                                          }
+                                        ]
+                                      }]
                                     })
                                   });
                                   
                                   const result = await response.json();
                                   clearInterval(timerInterval);
                                   
+                                  if (result.error) {
+                                    throw new Error(result.error.message || 'Erreur API');
+                                  }
+                                  
                                   if (result.content && result.content[0] && result.content[0].text) {
                                     const text = result.content[0].text.trim();
+                                    console.log('Réponse API AddStats:', text);
                                     const jsonMatch = text.match(/\{[\s\S]*\}/);
                                     if (jsonMatch) {
                                       const data = JSON.parse(jsonMatch[0]);
@@ -1773,10 +1801,12 @@ Format STRICT (juste le JSON, pas de markdown): {"nom":"...","secteur":"...","co
                                     } else {
                                       setAddStatsError('Impossible d\'extraire les données. Essayez avec une image plus claire.');
                                     }
+                                  } else {
+                                    setAddStatsError('Réponse invalide de l\'API');
                                   }
                                 } catch (error) {
                                   console.error('Erreur analyse:', error);
-                                  setAddStatsError('Erreur lors de l\'analyse. Réessayez.');
+                                  setAddStatsError('Erreur: ' + error.message);
                                   clearInterval(timerInterval);
                                 }
                                 setAddStatsLoading(false);
