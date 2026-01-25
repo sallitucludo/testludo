@@ -149,16 +149,18 @@ const calcEvolution = (ancien, nouveau) => { if (ancien === 0) return 0; return 
 
 // Fonction pour bloquer les lettres dans les inputs numériques
 const onlyNumbers = (e) => {
-  // Autorise: backspace, delete, tab, escape, enter, flèches, home, end
-  if ([8, 9, 27, 13, 46, 35, 36, 37, 38, 39, 40].includes(e.keyCode) ||
-      // Autorise: Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
-      (e.keyCode >= 65 && e.keyCode <= 90 && (e.ctrlKey || e.metaKey))) {
-    return;
-  }
-  // Bloque si ce n'est pas un chiffre
-  if ((e.shiftKey || (e.keyCode < 48 || e.keyCode > 57)) && (e.keyCode < 96 || e.keyCode > 105)) {
-    e.preventDefault();
-  }
+  // Autorise les touches de contrôle
+  const allowedKeys = ['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+  if (allowedKeys.includes(e.key)) return;
+  
+  // Autorise Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
+  if ((e.ctrlKey || e.metaKey) && ['a', 'c', 'v', 'x'].includes(e.key.toLowerCase())) return;
+  
+  // Autorise les chiffres (0-9)
+  if (/^[0-9]$/.test(e.key)) return;
+  
+  // Bloque tout le reste
+  e.preventDefault();
 };
 
 function App() {
