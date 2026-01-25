@@ -122,12 +122,15 @@ function App() {
   const [filterCategorie, setFilterCategorie] = useState('all');
   const [searchClient, setSearchClient] = useState('');
   const [evolComparison, setEvolComparison] = useState({}); // { 'clientId_campagneType': { from: '2023', to: '2024' } }
+  const [showUpdateConfirm, setShowUpdateConfirm] = useState(false); // Modal confirmation mise à jour
+  const [updateConfirmData, setUpdateConfirmData] = useState(null); // Données pour la confirmation
   const [deleteId, setDeleteId] = useState(null);
   const [deleteClientId, setDeleteClientId] = useState(null);
   const [deleteClientName, setDeleteClientName] = useState('');
   const [graphFilterType, setGraphFilterType] = useState('');
   const [graphFilterMontant, setGraphFilterMontant] = useState('');
-  const [dashboardStep, setDashboardStep] = useState(1); // 1: choix campagne, 2: choix segmentation, 3: dashboard
+  const [positionClientId, setPositionClientId] = useState(''); // Client sélectionné pour positionnement
+  const [dashboardStep, setDashboardStep] = useState(1); // 1: choix client, 2: choix campagne, 3: dashboard
   const [projectionStep, setProjectionStep] = useState(1); // 1: choix client, 2: choix campagne, 3: résultats
   const [projectionType, setProjectionType] = useState('');
   const [projectionClientId, setProjectionClientId] = useState('');
@@ -2233,16 +2236,32 @@ Règles:
                             setAddStatsConfirmName(asso.nom.trim());
                             setAddStatsShowConfirm(true);
                           } else {
-                            setAddStatsSaving(true);
-                            try {
-                              // Fusionner avec les données existantes de la campagne
-                              const existingCampagne = existingClient.campagnes?.[addStatsCampagne] || {};
-                              const mergedCampagneData = { ...existingCampagne, ...campagneData };
-                              await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
-                              alert('✅ Données mises à jour !');
-                              setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
-                            } catch (error) { alert('Erreur: ' + error.message); }
-                            setAddStatsSaving(false);
+                            // Vérifier si des données existent déjà pour les années qu'on veut modifier
+                            const existingCampagne = existingClient.campagnes?.[addStatsCampagne] || {};
+                            const yearsToUpdate = Object.keys(campagneData).filter(k => k.startsWith('collecte') || k.startsWith('dons'));
+                            const conflictingYears = yearsToUpdate.filter(k => existingCampagne[k] && existingCampagne[k] > 0);
+                            
+                            if (conflictingYears.length > 0) {
+                              // Il y a des données existantes - demander confirmation
+                              setUpdateConfirmData({
+                                client: existingClient,
+                                campagneType: addStatsCampagne,
+                                existingData: existingCampagne,
+                                newData: campagneData,
+                                conflictingYears: [...new Set(conflictingYears.map(k => k.replace('collecte', '').replace('dons', '')))]
+                              });
+                              setShowUpdateConfirm(true);
+                            } else {
+                              // Pas de conflit - sauvegarder directement
+                              setAddStatsSaving(true);
+                              try {
+                                const mergedCampagneData = { ...existingCampagne, ...campagneData };
+                                await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
+                                alert('✅ Données ajoutées !');
+                                setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
+                              } catch (error) { alert('Erreur: ' + error.message); }
+                              setAddStatsSaving(false);
+                            }
                           }
                         }}
                         disabled={addStatsSaving}
@@ -2340,6 +2359,91 @@ Règles:
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* POPUP CONFIRMATION MISE À JOUR DONNÉES EXISTANTES */}
+              {showUpdateConfirm && updateConfirmData && (
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px', overflow: 'auto' }}>
+                  <div style={{ background: '#1a1a2e', borderRadius: '20px', padding: '32px', maxWidth: '650px', width: '100%', border: '1px solid rgba(255,152,0,0.3)', maxHeight: '90vh', overflow: 'auto' }}>
+                    <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
+                      <h3 style={{ color: '#ffb74d', fontSize: '20px', margin: '0 0 8px' }}>
+                        Données existantes détectées
+                      </h3>
+                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px', margin: 0 }}>
+                        <strong>{updateConfirmData.client.nom}</strong> a déjà des données pour {updateConfirmData.conflictingYears.join(', ')}
+                      </p>
+                    </div>
+
+                    <div style={{ background: 'rgba(255,152,0,0.1)', borderRadius: '12px', padding: '20px', marginBottom: '20px', border: '1px solid rgba(255,152,0,0.2)' }}>
+                      <p style={{ color: '#ffb74d', fontSize: '13px', fontWeight: '600', margin: '0 0 16px' }}>📊 Comparaison des données :</p>
+                      
+                      <div style={{ display: 'grid', gap: '12px' }}>
+                        {updateConfirmData.conflictingYears.map(year => (
+                          <div key={year} style={{ display: 'grid', gridTemplateColumns: '80px 1fr 1fr', gap: '12px', alignItems: 'center' }}>
+                            <span style={{ color: '#fff', fontWeight: '600', fontSize: '14px' }}>{year}</span>
+                            <div style={{ background: 'rgba(255,82,82,0.15)', borderRadius: '8px', padding: '10px', border: '1px solid rgba(255,82,82,0.3)' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>ACTUEL</p>
+                              <p style={{ color: '#ff5252', fontSize: '14px', fontWeight: '600', margin: 0 }}>
+                                {formatMontant(updateConfirmData.existingData[`collecte${year}`] || 0)}
+                              </p>
+                              {updateConfirmData.existingData[`dons${year}`] > 0 && (
+                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '4px 0 0' }}>
+                                  {formatNumber(updateConfirmData.existingData[`dons${year}`])} dons
+                                </p>
+                              )}
+                            </div>
+                            <div style={{ background: 'rgba(76,175,80,0.15)', borderRadius: '8px', padding: '10px', border: '1px solid rgba(76,175,80,0.3)' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>NOUVEAU</p>
+                              <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>
+                                {formatMontant(updateConfirmData.newData[`collecte${year}`] || 0)}
+                              </p>
+                              {updateConfirmData.newData[`dons${year}`] > 0 && (
+                                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '4px 0 0' }}>
+                                  {formatNumber(updateConfirmData.newData[`dons${year}`])} dons
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', textAlign: 'center', marginBottom: '24px' }}>
+                      Voulez-vous remplacer les données existantes par les nouvelles ?
+                    </p>
+
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                      <button 
+                        onClick={() => { setShowUpdateConfirm(false); setUpdateConfirmData(null); }}
+                        style={{ flex: 1, padding: '14px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}
+                      >
+                        ❌ Annuler
+                      </button>
+                      <button 
+                        onClick={async () => {
+                          setAddStatsSaving(true);
+                          try {
+                            const mergedCampagneData = { ...updateConfirmData.existingData, ...updateConfirmData.newData };
+                            await db.collection('associations_data').doc(updateConfirmData.client.id).update({ 
+                              [`campagnes.${updateConfirmData.campagneType}`]: mergedCampagneData, 
+                              lastUpdate: new Date().toISOString() 
+                            });
+                            alert('✅ Données mises à jour !');
+                            setShowUpdateConfirm(false); 
+                            setUpdateConfirmData(null);
+                            setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
+                          } catch (error) { alert('Erreur: ' + error.message); }
+                          setAddStatsSaving(false);
+                        }}
+                        disabled={addStatsSaving}
+                        style={{ flex: 2, padding: '14px', background: 'linear-gradient(135deg, #ff9800, #f57c00)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                      >
+                        {addStatsSaving ? 'Mise à jour...' : '✅ Confirmer et remplacer'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -2670,162 +2774,170 @@ Règles:
 
           {activeTab === 'graphiques' && (
             <>
-              {/* ÉTAPE 1 : Choix du type de campagne */}
+              {/* ÉTAPE 1 : Choix du client */}
               {dashboardStep === 1 && (
                 <div style={{ textAlign: 'center', padding: '40px 20px' }}>
-                  <h1 style={{ fontSize: '32px', fontWeight: '700', marginBottom: '12px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>📊 Tableau de bord</h1>
-                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '48px' }}>Quelle campagne souhaitez-vous analyser ?</p>
+                  <h1 style={{ fontSize: '32px', fontWeight: '700', marginBottom: '12px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>📊 Mon positionnement</h1>
+                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '48px' }}>Sélectionnez le client à positionner par rapport au marché</p>
                   
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '1000px', margin: '0 auto' }}>
-                    {/* Bloc FA */}
-                    <button 
-                      onClick={() => { setGraphFilterType('fin_annee'); setDashboardStep(2); }}
-                      style={{ 
-                        background: 'linear-gradient(135deg, rgba(255,152,0,0.15) 0%, rgba(255,193,7,0.1) 100%)', 
-                        border: '2px solid rgba(255,152,0,0.3)', 
-                        borderRadius: '20px', 
-                        padding: '40px 30px', 
-                        cursor: 'pointer',
-                        transition: 'all 0.3s ease',
-                        textAlign: 'center'
-                      }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(255,152,0,0.2)'; e.currentTarget.style.borderColor = 'rgba(255,152,0,0.6)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(255,152,0,0.3)'; }}
-                    >
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎄</div>
-                      <h3 style={{ color: '#ffb74d', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>Fin d'année</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Campagne FA 2025 vs 2024</p>
-                    </button>
+                  <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '32px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '14px', marginBottom: '12px', textAlign: 'left' }}>🏢 Client</label>
+                      <select 
+                        value={positionClientId} 
+                        onChange={(e) => setPositionClientId(e.target.value)} 
+                        style={{ width: '100%', padding: '16px 20px', background: 'rgba(255,255,255,0.05)', border: '2px solid rgba(0,217,255,0.3)', borderRadius: '12px', color: '#fff', fontSize: '16px', cursor: 'pointer', marginBottom: '24px' }}
+                      >
+                        <option value="">-- Sélectionner un client --</option>
+                        {firebaseAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                      </select>
+                      
+                      <button 
+                        onClick={() => { if (positionClientId) setDashboardStep(2); }}
+                        disabled={!positionClientId}
+                        style={{ 
+                          width: '100%', 
+                          padding: '16px', 
+                          background: positionClientId ? 'linear-gradient(135deg, #00d9ff, #0099ff)' : 'rgba(255,255,255,0.1)', 
+                          border: 'none', 
+                          borderRadius: '12px', 
+                          color: '#fff', 
+                          fontSize: '16px', 
+                          fontWeight: '600', 
+                          cursor: positionClientId ? 'pointer' : 'not-allowed',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '10px'
+                        }}
+                      >
+                        Continuer →
+                      </button>
+                    </div>
                     
-                    {/* Bloc IFI */}
-                    <button 
-                      onClick={() => { setGraphFilterType('ifi'); setDashboardStep(2); }}
-                      style={{ 
-                        background: 'linear-gradient(135deg, rgba(156,39,176,0.15) 0%, rgba(103,58,183,0.1) 100%)', 
-                        border: '2px solid rgba(156,39,176,0.3)', 
-                        borderRadius: '20px', 
-                        padding: '40px 30px', 
-                        cursor: 'pointer',
-                        transition: 'all 0.3s ease',
-                        textAlign: 'center'
-                      }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(156,39,176,0.2)'; e.currentTarget.style.borderColor = 'rgba(156,39,176,0.6)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(156,39,176,0.3)'; }}
-                    >
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>💎</div>
-                      <h3 style={{ color: '#ce93d8', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>IFI</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Campagne IFI 2025 vs 2024</p>
-                    </button>
-                    
-                    {/* Bloc Annuelle */}
-                    <button 
-                      onClick={() => { setGraphFilterType('annuelle'); setDashboardStep(2); }}
-                      style={{ 
-                        background: 'linear-gradient(135deg, rgba(76,175,80,0.15) 0%, rgba(129,199,132,0.1) 100%)', 
-                        border: '2px solid rgba(76,175,80,0.3)', 
-                        borderRadius: '20px', 
-                        padding: '40px 30px', 
-                        cursor: 'pointer',
-                        transition: 'all 0.3s ease',
-                        textAlign: 'center'
-                      }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(76,175,80,0.2)'; e.currentTarget.style.borderColor = 'rgba(76,175,80,0.6)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(76,175,80,0.3)'; }}
-                    >
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>📅</div>
-                      <h3 style={{ color: '#81c784', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>Annuelle</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Collecte annuelle 2025 vs 2024</p>
-                    </button>
+                    {/* Aperçu du client sélectionné */}
+                    {positionClientId && (() => {
+                      const client = firebaseAssociations.find(a => a.id === positionClientId);
+                      if (!client) return null;
+                      const campagnes = Object.keys(client.campagnes || {});
+                      return (
+                        <div style={{ marginTop: '24px', background: 'rgba(0,217,255,0.05)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(0,217,255,0.15)', textAlign: 'left' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                            <h4 style={{ color: '#00d9ff', fontSize: '16px', margin: 0 }}>{client.nom}</h4>
+                            <span style={{ background: 'rgba(255,255,255,0.1)', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>{client.secteur}</span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            {client.campagnes?.fa && <span style={{ background: 'rgba(255,152,0,0.2)', color: '#ffb74d', padding: '4px 10px', borderRadius: '6px', fontSize: '11px' }}>🎄 FA</span>}
+                            {client.campagnes?.ifi && <span style={{ background: 'rgba(156,39,176,0.2)', color: '#ce93d8', padding: '4px 10px', borderRadius: '6px', fontSize: '11px' }}>💎 IFI</span>}
+                            {client.campagnes?.annuelle && <span style={{ background: 'rgba(76,175,80,0.2)', color: '#81c784', padding: '4px 10px', borderRadius: '6px', fontSize: '11px' }}>📅 Annuelle</span>}
+                            {campagnes.length === 0 && <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>Aucune campagne</span>}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               )}
 
-              {/* ÉTAPE 2 : Choix de la segmentation */}
+              {/* ÉTAPE 2 : Choix de la campagne */}
               {dashboardStep === 2 && (
                 <div style={{ textAlign: 'center', padding: '40px 20px' }}>
                   <button 
                     onClick={() => setDashboardStep(1)}
-                    style={{ position: 'absolute', left: '32px', top: '32px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                    style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 20px', color: '#fff', fontSize: '14px', cursor: 'pointer', marginBottom: '24px' }}
                   >
                     ← Retour
                   </button>
                   
-                  <div style={{ marginBottom: '24px' }}>
-                    <span style={{ 
-                      background: graphFilterType === 'fin_annee' ? 'rgba(255,152,0,0.2)' : graphFilterType === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)',
-                      color: graphFilterType === 'fin_annee' ? '#ffb74d' : graphFilterType === 'ifi' ? '#ce93d8' : '#81c784',
-                      padding: '8px 16px',
-                      borderRadius: '20px',
-                      fontSize: '14px',
-                      fontWeight: '600'
-                    }}>
-                      {graphFilterType === 'fin_annee' ? '🎄 Fin d\'année' : graphFilterType === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
-                    </span>
-                  </div>
+                  <h1 style={{ fontSize: '28px', fontWeight: '700', marginBottom: '8px', color: '#fff' }}>
+                    Positionnement de <span style={{ color: '#00d9ff' }}>{firebaseAssociations.find(a => a.id === positionClientId)?.nom}</span>
+                  </h1>
+                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '48px' }}>Quelle campagne souhaitez-vous analyser ?</p>
                   
-                  <h2 style={{ fontSize: '28px', fontWeight: '700', marginBottom: '12px', color: '#fff' }}>Quelle segmentation ?</h2>
-                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '48px' }}>Filtrer par taille de collecte 2024</p>
-                  
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '24px', maxWidth: '900px', margin: '0 auto' }}>
-                    {/* Tous */}
-                    <button 
-                      onClick={() => { setGraphFilterMontant('all'); setDashboardStep(3); }}
-                      style={{ 
-                        background: 'linear-gradient(135deg, rgba(0,217,255,0.15) 0%, rgba(0,153,255,0.1) 100%)', 
-                        border: '2px solid rgba(0,217,255,0.3)', 
-                        borderRadius: '20px', 
-                        padding: '36px 30px', 
-                        cursor: 'pointer',
-                        transition: 'all 0.3s ease',
-                        textAlign: 'center'
-                      }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,217,255,0.2)'; e.currentTarget.style.borderColor = 'rgba(0,217,255,0.6)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(0,217,255,0.3)'; }}
-                    >
-                      <div style={{ fontSize: '40px', marginBottom: '12px' }}>👥</div>
-                      <h3 style={{ color: '#00d9ff', fontSize: '20px', fontWeight: '700', margin: '0 0 8px' }}>Tous les clients</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', margin: 0 }}>Toutes tailles confondues</p>
-                    </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+                    {/* FA */}
+                    {(() => {
+                      const client = firebaseAssociations.find(a => a.id === positionClientId);
+                      const hasFA = client?.campagnes?.fa;
+                      return (
+                        <div 
+                          onClick={() => { if (hasFA) { setGraphFilterType('fin_annee'); setDashboardStep(3); } }}
+                          style={{ 
+                            background: hasFA ? 'linear-gradient(135deg, rgba(255,152,0,0.15) 0%, rgba(255,193,7,0.1) 100%)' : 'rgba(255,255,255,0.02)',
+                            borderRadius: '20px', 
+                            padding: '40px 32px', 
+                            border: hasFA ? '2px solid rgba(255,152,0,0.3)' : '2px solid rgba(255,255,255,0.1)',
+                            cursor: hasFA ? 'pointer' : 'not-allowed',
+                            transition: 'all 0.3s',
+                            opacity: hasFA ? 1 : 0.5
+                          }}
+                          onMouseOver={(e) => { if (hasFA) { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(255,152,0,0.2)'; } }}
+                          onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                        >
+                          <div style={{ fontSize: '56px', marginBottom: '20px' }}>🎄</div>
+                          <h3 style={{ fontSize: '22px', fontWeight: '700', color: hasFA ? '#ffb74d' : 'rgba(255,255,255,0.3)', marginBottom: '8px' }}>Fin d'année</h3>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>
+                            {hasFA ? 'Campagne FA disponible' : 'Pas de données FA'}
+                          </p>
+                        </div>
+                      );
+                    })()}
                     
-                    {/* < 1M€ */}
-                    <button 
-                      onClick={() => { setGraphFilterMontant('moins_1m'); setDashboardStep(3); }}
-                      style={{ 
-                        background: 'linear-gradient(135deg, rgba(255,193,7,0.15) 0%, rgba(255,235,59,0.1) 100%)', 
-                        border: '2px solid rgba(255,193,7,0.3)', 
-                        borderRadius: '20px', 
-                        padding: '36px 30px', 
-                        cursor: 'pointer',
-                        transition: 'all 0.3s ease',
-                        textAlign: 'center'
-                      }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(255,193,7,0.2)'; e.currentTarget.style.borderColor = 'rgba(255,193,7,0.6)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(255,193,7,0.3)'; }}
-                    >
-                      <div style={{ fontSize: '40px', marginBottom: '12px' }}>🏠</div>
-                      <h3 style={{ color: '#ffc107', fontSize: '20px', fontWeight: '700', margin: '0 0 8px' }}>&lt; 1M€</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', margin: 0 }}>Petites et moyennes collectes</p>
-                    </button>
+                    {/* IFI */}
+                    {(() => {
+                      const client = firebaseAssociations.find(a => a.id === positionClientId);
+                      const hasIFI = client?.campagnes?.ifi;
+                      return (
+                        <div 
+                          onClick={() => { if (hasIFI) { setGraphFilterType('ifi'); setDashboardStep(3); } }}
+                          style={{ 
+                            background: hasIFI ? 'linear-gradient(135deg, rgba(156,39,176,0.15) 0%, rgba(103,58,183,0.1) 100%)' : 'rgba(255,255,255,0.02)',
+                            borderRadius: '20px', 
+                            padding: '40px 32px', 
+                            border: hasIFI ? '2px solid rgba(156,39,176,0.3)' : '2px solid rgba(255,255,255,0.1)',
+                            cursor: hasIFI ? 'pointer' : 'not-allowed',
+                            transition: 'all 0.3s',
+                            opacity: hasIFI ? 1 : 0.5
+                          }}
+                          onMouseOver={(e) => { if (hasIFI) { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(156,39,176,0.2)'; } }}
+                          onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                        >
+                          <div style={{ fontSize: '56px', marginBottom: '20px' }}>💎</div>
+                          <h3 style={{ fontSize: '22px', fontWeight: '700', color: hasIFI ? '#ce93d8' : 'rgba(255,255,255,0.3)', marginBottom: '8px' }}>IFI</h3>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>
+                            {hasIFI ? 'Campagne IFI disponible' : 'Pas de données IFI'}
+                          </p>
+                        </div>
+                      );
+                    })()}
                     
-                    {/* ≥ 1M€ */}
-                    <button 
-                      onClick={() => { setGraphFilterMontant('plus_1m'); setDashboardStep(3); }}
-                      style={{ 
-                        background: 'linear-gradient(135deg, rgba(233,30,99,0.15) 0%, rgba(244,67,54,0.1) 100%)', 
-                        border: '2px solid rgba(233,30,99,0.3)', 
-                        borderRadius: '20px', 
-                        padding: '36px 30px', 
-                        cursor: 'pointer',
-                        transition: 'all 0.3s ease',
-                        textAlign: 'center'
-                      }}
-                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(233,30,99,0.2)'; e.currentTarget.style.borderColor = 'rgba(233,30,99,0.6)'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(233,30,99,0.3)'; }}
-                    >
-                      <div style={{ fontSize: '40px', marginBottom: '12px' }}>🏢</div>
-                      <h3 style={{ color: '#f48fb1', fontSize: '20px', fontWeight: '700', margin: '0 0 8px' }}>≥ 1M€</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', margin: 0 }}>Grandes collectes</p>
-                    </button>
+                    {/* Annuelle */}
+                    {(() => {
+                      const client = firebaseAssociations.find(a => a.id === positionClientId);
+                      const hasAnnuelle = client?.campagnes?.annuelle;
+                      return (
+                        <div 
+                          onClick={() => { if (hasAnnuelle) { setGraphFilterType('annuelle'); setDashboardStep(3); } }}
+                          style={{ 
+                            background: hasAnnuelle ? 'linear-gradient(135deg, rgba(76,175,80,0.15) 0%, rgba(129,199,132,0.1) 100%)' : 'rgba(255,255,255,0.02)',
+                            borderRadius: '20px', 
+                            padding: '40px 32px', 
+                            border: hasAnnuelle ? '2px solid rgba(76,175,80,0.3)' : '2px solid rgba(255,255,255,0.1)',
+                            cursor: hasAnnuelle ? 'pointer' : 'not-allowed',
+                            transition: 'all 0.3s',
+                            opacity: hasAnnuelle ? 1 : 0.5
+                          }}
+                          onMouseOver={(e) => { if (hasAnnuelle) { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(76,175,80,0.2)'; } }}
+                          onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                        >
+                          <div style={{ fontSize: '56px', marginBottom: '20px' }}>📅</div>
+                          <h3 style={{ fontSize: '22px', fontWeight: '700', color: hasAnnuelle ? '#81c784' : 'rgba(255,255,255,0.3)', marginBottom: '8px' }}>Annuelle</h3>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>
+                            {hasAnnuelle ? 'Collecte annuelle disponible' : 'Pas de données annuelles'}
+                          </p>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               )}
@@ -2835,12 +2947,15 @@ Règles:
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '16px' }}>
                     <button 
-                      onClick={() => { setDashboardStep(1); setGraphFilterType(''); setGraphFilterMontant(''); }}
+                      onClick={() => { setDashboardStep(1); setGraphFilterType(''); setPositionClientId(''); }}
                       style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
                     >
-                      ← Changer de campagne
+                      ← Changer de client
                     </button>
                     <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ background: 'rgba(0,217,255,0.15)', color: '#00d9ff', padding: '8px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: '600' }}>
+                        🏢 {firebaseAssociations.find(a => a.id === positionClientId)?.nom || 'Client'}
+                      </span>
                       <span style={{ 
                         background: graphFilterType === 'fin_annee' ? 'rgba(255,152,0,0.2)' : graphFilterType === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)',
                         color: graphFilterType === 'fin_annee' ? '#ffb74d' : graphFilterType === 'ifi' ? '#ce93d8' : '#81c784',
@@ -2850,16 +2965,6 @@ Règles:
                         fontWeight: '600'
                       }}>
                         {graphFilterType === 'fin_annee' ? '🎄 Fin d\'année' : graphFilterType === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
-                      </span>
-                      <span style={{ 
-                        background: 'rgba(255,255,255,0.1)',
-                        color: '#fff',
-                        padding: '8px 16px',
-                        borderRadius: '20px',
-                        fontSize: '13px',
-                        fontWeight: '500'
-                      }}>
-                        {graphFilterMontant === 'all' ? '👥 Tous' : graphFilterMontant === 'moins_1m' ? '🏠 < 1M€' : '🏢 ≥ 1M€'}
                       </span>
                     </div>
                   </div>
@@ -3320,7 +3425,7 @@ Règles:
                     {/* BADGES */}
                     {(() => {
                       const badges = [];
-                      const allAssosSameType = associations.filter(a => a.typeCollecte === benchmarkType);
+                      const allAssosSameType = dashboardAssociations.filter(a => a.typeCollecte === benchmarkType);
                       const sortedByEvol = [...allAssosSameType].sort((a, b) => {
                         const evolA = a.collecte2024 > 0 ? ((a.collecte2025 - a.collecte2024) / a.collecte2024 * 100) : 0;
                         const evolB = b.collecte2024 > 0 ? ((b.collecte2025 - b.collecte2024) / b.collecte2024 * 100) : 0;
@@ -3363,7 +3468,7 @@ Règles:
                     
                     {/* CLASSEMENT ANONYMISÉ */}
                     {(() => {
-                      const allAssosSameType = associations.filter(a => a.typeCollecte === benchmarkType);
+                      const allAssosSameType = dashboardAssociations.filter(a => a.typeCollecte === benchmarkType);
                       const total = allAssosSameType.length;
                       
                       const sortedByEvol = [...allAssosSameType].sort((a, b) => {
