@@ -73,6 +73,9 @@ const INITIAL_ASSOCIATIONS = [
 ];
 
 const formatMontant = (montant) => {
+  return new Intl.NumberFormat('fr-FR').format(montant) + ' €';
+};
+const formatMontantShort = (montant) => {
   if (montant >= 1000000) return (Math.floor(montant / 10000) / 100).toFixed(2) + ' M€';
   if (montant >= 1000) return Math.floor(montant / 1000).toLocaleString('fr-FR') + ' K€';
   return montant.toLocaleString('fr-FR') + ' €';
@@ -118,6 +121,13 @@ function App() {
   const [importMode, setImportMode] = useState(null); // 'image' ou 'manual'
   const [nbAssos, setNbAssos] = useState(1);
   const [multiAssosData, setMultiAssosData] = useState([]);
+  
+  // Historique des benchmarks
+  const [benchmarkHistory, setBenchmarkHistory] = useState(() => {
+    const saved = localStorage.getItem('benchmarkHistory');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [showBenchmarkDetail, setShowBenchmarkDetail] = useState(null);
   
   const [formNom, setFormNom] = useState('');
   const [formCategorie, setFormCategorie] = useState(CATEGORIES[0]);
@@ -273,6 +283,31 @@ Règles:
     const updated = [...multiAssosData];
     updated[index] = { ...updated[index], [field]: value };
     setMultiAssosData(updated);
+  };
+
+  // Sauvegarder un benchmark dans l'historique
+  const saveBenchmark = (benchmarkData) => {
+    const newBenchmark = {
+      id: Date.now(),
+      date: new Date().toISOString(),
+      user: currentUser?.name || 'Anonyme',
+      nbAssos: benchmarkData.nbAssos,
+      moyCollecte: benchmarkData.moyCollecte,
+      moyDons: benchmarkData.moyDons,
+      moyDm: benchmarkData.moyDm,
+      secteurs: benchmarkData.secteurs || [],
+      assos: benchmarkData.assos || []
+    };
+    const updated = [newBenchmark, ...benchmarkHistory].slice(0, 50); // Garde les 50 derniers
+    setBenchmarkHistory(updated);
+    localStorage.setItem('benchmarkHistory', JSON.stringify(updated));
+    return newBenchmark.id;
+  };
+
+  const deleteBenchmark = (id) => {
+    const updated = benchmarkHistory.filter(b => b.id !== id);
+    setBenchmarkHistory(updated);
+    localStorage.setItem('benchmarkHistory', JSON.stringify(updated));
   };
 
   const handleLogin = () => {
@@ -606,19 +641,19 @@ Règles:
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px', marginBottom: '24px' }}>
                     <div>
-                      <label style={{ display: 'block', color: '#00d9ff', fontSize: '12px', marginBottom: '6px' }}>Collecte 2024 (€)</label>
-                      <input type="text" value={importedData.collecte2024 ? formatNumber(importedData.collecte2024) : ''} onChange={(e) => setImportedData({...importedData, collecte2024: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
+                      <label style={{ display: 'block', color: '#00d9ff', fontSize: '12px', marginBottom: '6px' }}>Collecte 2024</label>
+                      <input type="text" value={importedData.collecte2024 ? formatNumber(importedData.collecte2024) + ' €' : ''} onChange={(e) => setImportedData({...importedData, collecte2024: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
                     </div>
                     <div>
-                      <label style={{ display: 'block', color: '#00d9ff', fontSize: '12px', marginBottom: '6px' }}>Dons 2024</label>
+                      <label style={{ display: 'block', color: '#00d9ff', fontSize: '12px', marginBottom: '6px' }}>Nb dons 2024</label>
                       <input type="text" value={importedData.dons2024 ? formatNumber(importedData.dons2024) : ''} onChange={(e) => setImportedData({...importedData, dons2024: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
                     </div>
                     <div>
-                      <label style={{ display: 'block', color: '#4caf50', fontSize: '12px', marginBottom: '6px' }}>Collecte 2025 (€)</label>
-                      <input type="text" value={importedData.collecte2025 ? formatNumber(importedData.collecte2025) : ''} onChange={(e) => setImportedData({...importedData, collecte2025: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
+                      <label style={{ display: 'block', color: '#4caf50', fontSize: '12px', marginBottom: '6px' }}>Collecte 2025</label>
+                      <input type="text" value={importedData.collecte2025 ? formatNumber(importedData.collecte2025) + ' €' : ''} onChange={(e) => setImportedData({...importedData, collecte2025: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
                     </div>
                     <div>
-                      <label style={{ display: 'block', color: '#4caf50', fontSize: '12px', marginBottom: '6px' }}>Dons 2025</label>
+                      <label style={{ display: 'block', color: '#4caf50', fontSize: '12px', marginBottom: '6px' }}>Nb dons 2025</label>
                       <input type="text" value={importedData.dons2025 ? formatNumber(importedData.dons2025) : ''} onChange={(e) => setImportedData({...importedData, dons2025: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
                     </div>
                   </div>
@@ -655,22 +690,22 @@ Règles:
                         </select>
                       </div>
                       
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
                         <div>
-                          <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024 (€)</label>
-                          <input type="text" placeholder="0" value={asso.collecte2024} onChange={(e) => updateAssoData(index, 'collecte2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024</label>
+                          <input type="text" placeholder="0 €" value={asso.collecte2024 ? formatNumber(asso.collecte2024) + ' €' : ''} onChange={(e) => updateAssoData(index, 'collecte2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                         <div>
-                          <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Dons 2024</label>
-                          <input type="text" placeholder="0" value={asso.dons2024} onChange={(e) => updateAssoData(index, 'dons2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Nb dons 2024</label>
+                          <input type="text" placeholder="0" value={asso.dons2024 ? formatNumber(asso.dons2024) : ''} onChange={(e) => updateAssoData(index, 'dons2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                         <div>
-                          <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Collecte 2025 (€)</label>
-                          <input type="text" placeholder="0" value={asso.collecte2025} onChange={(e) => updateAssoData(index, 'collecte2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Collecte 2025</label>
+                          <input type="text" placeholder="0 €" value={asso.collecte2025 ? formatNumber(asso.collecte2025) + ' €' : ''} onChange={(e) => updateAssoData(index, 'collecte2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                         <div>
-                          <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Dons 2025</label>
-                          <input type="text" placeholder="0" value={asso.dons2025} onChange={(e) => updateAssoData(index, 'dons2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Nb dons 2025</label>
+                          <input type="text" placeholder="0" value={asso.dons2025 ? formatNumber(asso.dons2025) : ''} onChange={(e) => updateAssoData(index, 'dons2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                       </div>
                     </div>
@@ -919,8 +954,124 @@ Règles:
                     );
                   })()}
 
-                  <button onClick={resetImport} style={{ padding: '14px 28px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '10px', color: '#fff', cursor: 'pointer' }}>🔄 Nouvelle analyse</button>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '40px' }}>
+                    <button onClick={resetImport} style={{ padding: '14px 28px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '10px', color: '#fff', cursor: 'pointer' }}>🔄 Nouvelle analyse</button>
+                    <button onClick={() => {
+                      // Calcul des stats pour sauvegarde
+                      const evolutions = multiAssosData.map(asso => {
+                        const c2024 = parseInt(asso.collecte2024) || 0;
+                        const c2025 = parseInt(asso.collecte2025) || 0;
+                        const d2024 = parseInt(asso.dons2024) || 0;
+                        const d2025 = parseInt(asso.dons2025) || 0;
+                        const evolCollecte = c2024 > 0 ? ((c2025 - c2024) / c2024 * 100) : null;
+                        const evolDons = d2024 > 0 ? ((d2025 - d2024) / d2024 * 100) : null;
+                        const dm2024 = d2024 > 0 ? c2024 / d2024 : 0;
+                        const dm2025 = d2025 > 0 ? c2025 / d2025 : 0;
+                        const evolDm = dm2024 > 0 ? ((dm2025 - dm2024) / dm2024 * 100) : null;
+                        return { ...asso, evolCollecte, evolDons, evolDm };
+                      });
+                      const validC = evolutions.filter(e => e.evolCollecte !== null);
+                      const validD = evolutions.filter(e => e.evolDons !== null);
+                      const validDM = evolutions.filter(e => e.evolDm !== null);
+                      const secteurs = [...new Set(multiAssosData.map(a => a.secteur))];
+                      const benchmarkBySecteur = secteurs.map(secteur => {
+                        const assosInSecteur = evolutions.filter(a => a.secteur === secteur);
+                        const vC = assosInSecteur.filter(e => e.evolCollecte !== null);
+                        const vD = assosInSecteur.filter(e => e.evolDons !== null);
+                        const vDM = assosInSecteur.filter(e => e.evolDm !== null);
+                        return {
+                          secteur,
+                          count: assosInSecteur.length,
+                          moyCollecte: vC.length > 0 ? vC.reduce((s, e) => s + e.evolCollecte, 0) / vC.length : 0,
+                          moyDons: vD.length > 0 ? vD.reduce((s, e) => s + e.evolDons, 0) / vD.length : 0,
+                          moyDm: vDM.length > 0 ? vDM.reduce((s, e) => s + e.evolDm, 0) / vDM.length : 0
+                        };
+                      });
+                      saveBenchmark({
+                        nbAssos: multiAssosData.length,
+                        moyCollecte: validC.length > 0 ? validC.reduce((s, e) => s + e.evolCollecte, 0) / validC.length : 0,
+                        moyDons: validD.length > 0 ? validD.reduce((s, e) => s + e.evolDons, 0) / validD.length : 0,
+                        moyDm: validDM.length > 0 ? validDM.reduce((s, e) => s + e.evolDm, 0) / validDM.length : 0,
+                        secteurs: benchmarkBySecteur,
+                        assos: multiAssosData.map(a => ({ nom: a.nom, secteur: a.secteur }))
+                      });
+                      alert('✅ Benchmark sauvegardé !');
+                    }} style={{ padding: '14px 28px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>💾 Sauvegarder ce benchmark</button>
+                  </div>
                 </>
+              )}
+
+              {/* HISTORIQUE DES BENCHMARKS */}
+              {benchmarkHistory.length > 0 && (
+                <div style={{ marginTop: '40px', paddingTop: '32px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                  <h3 style={{ fontSize: '18px', marginBottom: '20px', color: 'rgba(255,255,255,0.7)' }}>📚 Historique des benchmarks ({benchmarkHistory.length})</h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {benchmarkHistory.map(bench => (
+                      <div key={bench.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                          <div>
+                            <p style={{ fontSize: '14px', fontWeight: '600', margin: '0 0 4px' }}>
+                              {new Date(bench.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            </p>
+                            <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', margin: 0 }}>
+                              Par {bench.user} • {bench.nbAssos} association{bench.nbAssos > 1 ? 's' : ''}
+                            </p>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button onClick={() => setShowBenchmarkDetail(showBenchmarkDetail === bench.id ? null : bench.id)} style={{ padding: '6px 12px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#00d9ff', fontSize: '12px', cursor: 'pointer' }}>
+                              {showBenchmarkDetail === bench.id ? '▲ Masquer' : '▼ Détails'}
+                            </button>
+                            {isAdmin && (
+                              <button onClick={() => deleteBenchmark(bench.id)} style={{ padding: '6px 12px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.3)', borderRadius: '6px', color: '#ff5252', fontSize: '12px', cursor: 'pointer' }}>🗑️</button>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {/* Mini KPIs */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '10px', textAlign: 'center' }}>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 2px' }}>💰 Collecte</p>
+                            <p style={{ color: bench.moyCollecte >= 0 ? '#4caf50' : '#ff5252', fontSize: '16px', fontWeight: '700', margin: 0 }}>{bench.moyCollecte >= 0 ? '+' : ''}{bench.moyCollecte.toFixed(1)}%</p>
+                          </div>
+                          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '10px', textAlign: 'center' }}>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 2px' }}>🎁 Dons</p>
+                            <p style={{ color: bench.moyDons >= 0 ? '#4caf50' : '#ff5252', fontSize: '16px', fontWeight: '700', margin: 0 }}>{bench.moyDons >= 0 ? '+' : ''}{bench.moyDons.toFixed(1)}%</p>
+                          </div>
+                          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '10px', textAlign: 'center' }}>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 2px' }}>📈 Don moy.</p>
+                            <p style={{ color: bench.moyDm >= 0 ? '#4caf50' : '#ff5252', fontSize: '16px', fontWeight: '700', margin: 0 }}>{bench.moyDm >= 0 ? '+' : ''}{bench.moyDm.toFixed(1)}%</p>
+                          </div>
+                        </div>
+
+                        {/* Détails (si ouvert) */}
+                        {showBenchmarkDetail === bench.id && (
+                          <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                            {bench.secteurs && bench.secteurs.length > 1 && (
+                              <>
+                                <p style={{ fontSize: '12px', fontWeight: '600', color: '#ffc107', marginBottom: '8px' }}>Par secteur :</p>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                                  {bench.secteurs.map(s => (
+                                    <span key={s.secteur} style={{ background: 'rgba(255,193,7,0.1)', border: '1px solid rgba(255,193,7,0.2)', padding: '4px 10px', borderRadius: '6px', fontSize: '11px' }}>
+                                      {s.secteur}: <span style={{ color: s.moyCollecte >= 0 ? '#4caf50' : '#ff5252', fontWeight: '600' }}>{s.moyCollecte >= 0 ? '+' : ''}{s.moyCollecte.toFixed(1)}%</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              </>
+                            )}
+                            {bench.assos && bench.assos.length > 0 && (
+                              <>
+                                <p style={{ fontSize: '12px', fontWeight: '600', color: 'rgba(255,255,255,0.5)', marginBottom: '8px' }}>Associations :</p>
+                                <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', margin: 0 }}>
+                                  {bench.assos.map(a => a.nom || 'Sans nom').join(' • ')}
+                                </p>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </>
           )}
