@@ -126,7 +126,8 @@ function App() {
   const [graphFilterType, setGraphFilterType] = useState('');
   const [graphFilterMontant, setGraphFilterMontant] = useState('');
   const [dashboardStep, setDashboardStep] = useState(1); // 1: choix campagne, 2: choix segmentation, 3: dashboard
-  const [projectionType, setProjectionType] = useState('fin_annee');
+  const [projectionStep, setProjectionStep] = useState(1); // 1: choix client, 2: choix campagne, 3: résultats
+  const [projectionType, setProjectionType] = useState('');
   const [projectionClientId, setProjectionClientId] = useState('');
   const [showAccessDenied, setShowAccessDenied] = useState(false);
   const [projectionLaunched, setProjectionLaunched] = useState(false);
@@ -1024,7 +1025,7 @@ Règles:
 
       {/* Navigation Mobile */}
       <div className="mobile-nav" style={{ display: 'none', background: 'rgba(22,27,34,0.5)', padding: '8px', gap: '4px', overflowX: 'auto', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        {[{ id: 'graphiques', label: 'Dashboard', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Position', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Créer', icon: '📸' }, { id: 'associations', label: 'Assos', icon: '🏢' }].map(item => (
+        {[{ id: 'graphiques', label: 'Dashboard', icon: '📈' }, { id: 'benchmark', label: 'Position', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Créer', icon: '📸' }, { id: 'associations', label: 'Assos', icon: '🏢' }].map(item => (
           <button key={item.id} onClick={() => { setActiveTab(item.id); if (item.id === 'associations') setFilterCategorie('all'); }} style={{ padding: '8px 12px', background: activeTab === item.id ? 'rgba(0,217,255,0.15)' : 'transparent', border: 'none', borderRadius: '8px', color: activeTab === item.id ? '#00d9ff' : 'rgba(255,255,255,0.6)', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '6px' }}><span>{item.icon}</span>{item.label}</button>
         ))}
         {isAdmin && <button onClick={resetData} style={{ padding: '8px 12px', background: 'rgba(255,82,82,0.1)', border: 'none', borderRadius: '8px', color: '#ff5252', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}>🔄</button>}
@@ -1032,7 +1033,7 @@ Règles:
 
       <div style={{ display: 'flex' }}>
         <nav className="desktop-nav" style={{ width: '240px', background: 'rgba(22,27,34,0.5)', borderRight: '1px solid rgba(255,255,255,0.06)', padding: '24px 16px', minHeight: 'calc(100vh - 73px)' }}>
-          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Créer mon benchmark', icon: '📸' }, { id: 'addstats', label: 'Ajouter des stats', icon: '➕' }, { id: 'associations', label: 'Associations', icon: '🏢' }].map(item => (
+          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Créer mon benchmark', icon: '📸' }, { id: 'addstats', label: 'Ajouter des stats', icon: '➕' }, { id: 'associations', label: 'Associations', icon: '🏢' }].map(item => (
             <button key={item.id} onClick={() => { setActiveTab(item.id); if (item.id === 'associations') setFilterCategorie('all'); }} style={{ width: '100%', padding: '12px 16px', background: activeTab === item.id ? 'rgba(0,217,255,0.1)' : 'transparent', border: 'none', borderRadius: '10px', color: activeTab === item.id ? '#00d9ff' : 'rgba(255,255,255,0.6)', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px', textAlign: 'left' }}><span>{item.icon}</span>{item.label}</button>
           ))}
           <button onClick={resetData} style={{ width: '100%', padding: '12px 16px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '10px', color: '#ff5252', fontSize: '14px', cursor: 'pointer', display: isAdmin ? 'flex' : 'none', alignItems: 'center', gap: '12px', marginTop: '24px', textAlign: 'left' }}><span>🔄</span>Réinitialiser</button>
@@ -3158,341 +3159,387 @@ Règles:
 
           {activeTab === 'projections' && (
             <>
-              <h2 style={{ fontSize: '20px', marginBottom: '8px' }}>🔮 Projections 2026 & Vision 2030</h2>
-              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Estimations basées sur les performances actuelles</p>
-              
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '24px' }}>
-                <div>
-                  <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Client</label>
-                  <select value={projectionClientId} onChange={(e) => { setProjectionClientId(e.target.value); setProjectionLaunched(false); }} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
-                    <option value="">-- Sélectionner un client --</option>
-                    {dashboardAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Type de campagne</label>
-                  <select value={projectionType} onChange={(e) => { setProjectionType(e.target.value); setProjectionLaunched(false); }} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
-                    <option value="fin_annee">FA 25 vs 24</option>
-                    <option value="ifi">IFI 25 vs 24</option>
-                    <option value="annuelle">Annuelle 25 vs 24</option>
-                  </select>
-                </div>
-              </div>
-
-              {!projectionClientId ? (
-                <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '48px', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
-                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>👆 Sélectionnez un client pour voir ses projections</p>
-                </div>
-              ) : (() => {
-                const selectedClient = dashboardAssociations.find(a => a.id === projectionClientId);
-                const hasData = selectedClient && selectedClient.typeCollecte === projectionType && selectedClient.collecte2024 > 0;
-                
-                if (!hasData) {
-                  return (
-                    <div style={{ background: 'rgba(255,152,0,0.1)', borderRadius: '16px', padding: '48px', border: '1px solid rgba(255,152,0,0.3)', textAlign: 'center' }}>
-                      <div style={{ fontSize: '56px', marginBottom: '20px' }}>⚠️</div>
-                      <h3 style={{ color: '#ffb74d', fontSize: '18px', marginBottom: '12px' }}>Pas de données disponibles</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '16px' }}>
-                        <strong style={{ color: '#00d9ff' }}>{selectedClient?.nom}</strong> n'a pas de données pour le type 
-                        <strong style={{ color: '#ba68c8' }}> {projectionType === 'ifi' ? 'IFI' : projectionType === 'fin_annee' ? 'FA' : 'Annuelle'}</strong>
-                      </p>
-                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>
-                        Type de campagne du client : <strong>{selectedClient?.typeCollecte === 'ifi' ? 'IFI' : selectedClient?.typeCollecte === 'fin_annee' ? 'FA' : 'Annuelle'}</strong>
-                      </p>
-                    </div>
-                  );
-                }
-                
-                if (!projectionLaunched) {
-                  return (
-                <div style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.1) 0%, rgba(103,58,183,0.1) 100%)', borderRadius: '20px', padding: '60px 40px', border: '1px solid rgba(156,39,176,0.2)', textAlign: 'center' }}>
-                  {projectionLoading ? (
-                    <>
-                      <div style={{ fontSize: '80px', marginBottom: '24px', animation: 'bounce 0.6s infinite alternate' }}>🚀</div>
-                      <style>{`@keyframes bounce { 0% { transform: translateY(0); } 100% { transform: translateY(-20px); } } @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
-                      <h3 style={{ color: '#ba68c8', fontSize: '20px', marginBottom: '16px' }}>Calcul des projections en cours...</h3>
-                      <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '20px' }}>
-                        {[0, 1, 2].map(i => (
-                          <div key={i} style={{ width: '12px', height: '12px', background: '#ba68c8', borderRadius: '50%', animation: `pulse 1s infinite ${i * 0.2}s` }}></div>
-                        ))}
-                      </div>
-                      <style>{`@keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }`}</style>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px' }}>Analyse des données et génération des projections...</p>
-                    </>
-                  ) : (
-                    <>
-                      <div style={{ fontSize: '72px', marginBottom: '24px' }}>🚀</div>
-                      <h3 style={{ color: '#fff', fontSize: '20px', marginBottom: '12px' }}>Prêt à lancer les projections ?</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
-                        Client sélectionné : <strong style={{ color: '#00d9ff' }}>{dashboardAssociations.find(a => a.id === projectionClientId)?.nom}</strong>
-                      </p>
+              {/* ÉTAPE 1 : Choix du client */}
+              {projectionStep === 1 && (
+                <div style={{ textAlign: 'center', padding: '40px 20px' }}>
+                  <h1 style={{ fontSize: '32px', fontWeight: '700', marginBottom: '12px', background: 'linear-gradient(135deg, #9c27b0, #ba68c8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>🔮 Projections 2026 & Vision 2030</h1>
+                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '48px' }}>Sélectionnez le client à analyser</p>
+                  
+                  <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '32px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '14px', marginBottom: '12px', textAlign: 'left' }}>🏢 Client</label>
+                      <select 
+                        value={projectionClientId} 
+                        onChange={(e) => setProjectionClientId(e.target.value)} 
+                        style={{ width: '100%', padding: '16px 20px', background: 'rgba(255,255,255,0.05)', border: '2px solid rgba(156,39,176,0.3)', borderRadius: '12px', color: '#fff', fontSize: '16px', cursor: 'pointer', marginBottom: '24px' }}
+                      >
+                        <option value="">-- Sélectionner un client --</option>
+                        {firebaseAssociations.map(a => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                      </select>
+                      
                       <button 
-                        onClick={() => {
-                          setProjectionLoading(true);
-                          setTimeout(() => {
-                            setProjectionLoading(false);
-                            setProjectionLaunched(true);
-                          }, 3000);
-                        }}
+                        onClick={() => { if (projectionClientId) setProjectionStep(2); }}
+                        disabled={!projectionClientId}
                         style={{ 
-                          padding: '16px 40px', 
-                          background: 'linear-gradient(135deg, #9c27b0 0%, #673ab7 100%)', 
+                          width: '100%', 
+                          padding: '16px', 
+                          background: projectionClientId ? 'linear-gradient(135deg, #9c27b0, #ba68c8)' : 'rgba(255,255,255,0.1)', 
                           border: 'none', 
                           borderRadius: '12px', 
                           color: '#fff', 
                           fontSize: '16px', 
                           fontWeight: '600', 
-                          cursor: 'pointer',
+                          cursor: projectionClientId ? 'pointer' : 'not-allowed',
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
-                          margin: '0 auto',
-                          boxShadow: '0 4px 20px rgba(156,39,176,0.4)',
-                          transition: 'transform 0.2s, box-shadow 0.2s'
+                          justifyContent: 'center',
+                          gap: '10px'
                         }}
-                        onMouseOver={(e) => { e.target.style.transform = 'scale(1.05)'; e.target.style.boxShadow = '0 6px 30px rgba(156,39,176,0.6)'; }}
-                        onMouseOut={(e) => { e.target.style.transform = 'scale(1)'; e.target.style.boxShadow = '0 4px 20px rgba(156,39,176,0.4)'; }}
                       >
-                        <span style={{ fontSize: '20px' }}>🚀</span> Lancer la projection
+                        Continuer →
                       </button>
-                    </>
-                  )}
+                    </div>
+                  </div>
                 </div>
-                  );
-                }
-                
-                // projectionLaunched est true, on affiche les résultats
-                const client = dashboardAssociations.find(a => a.id === projectionClientId);
-                if (!client) return null;
-                
-                // Calcul évolution 2024→2025
-                const evol2025 = client.collecte2024 > 0 ? ((client.collecte2025 - client.collecte2024) / client.collecte2024 * 100) : 0;
-                const evolDons2025 = client.dons2024 > 0 ? ((client.dons2025 - client.dons2024) / client.dons2024 * 100) : 0;
-                const dm2024 = client.dons2024 > 0 ? client.collecte2024 / client.dons2024 : 0;
-                const dm2025 = client.dons2025 > 0 ? client.collecte2025 / client.dons2025 : 0;
-                
-                // Calcul taux projection 2026
-                let tauxProjection2026;
-                if (evol2025 >= 15) {
-                  tauxProjection2026 = 16 + (client.collecte2025 < 1000000 ? 1 : 0.5);
-                } else if (evol2025 < 10) {
-                  if (client.collecte2025 < 500000) {
-                    tauxProjection2026 = 13;
-                  } else if (client.collecte2025 < 1000000) {
-                    tauxProjection2026 = 12;
-                  } else {
-                    tauxProjection2026 = 11;
-                  }
-                } else {
-                  tauxProjection2026 = evol2025 * 0.95;
-                }
-                
-                // Projection 2026
-                const collecte2026 = Math.round(client.collecte2025 * (1 + tauxProjection2026 / 100));
-                const dons2026 = Math.round(client.dons2025 * (1 + (tauxProjection2026 * 0.85) / 100));
-                const dm2026 = dons2026 > 0 ? Math.round(collecte2026 / dons2026) : 0;
-                
-                // Calcul Vision 2030 (5 ans)
-                let tauxAnnuel2030;
-                if (evol2025 >= 15) {
-                  tauxAnnuel2030 = 14;
-                } else if (evol2025 < 10) {
-                  if (client.collecte2025 < 500000) {
-                    tauxAnnuel2030 = 12;
-                  } else if (client.collecte2025 < 1000000) {
-                    tauxAnnuel2030 = 11;
-                  } else {
-                    tauxAnnuel2030 = 10;
-                  }
-                } else {
-                  tauxAnnuel2030 = evol2025 * 0.85;
-                }
-                
-                // Projection sur 5 ans avec légère décroissance
-                let collecte = client.collecte2025;
-                let dons = client.dons2025;
-                const trajectory = [{ year: 2025, collecte: client.collecte2025, dons: client.dons2025 }];
-                for (let i = 1; i <= 5; i++) {
-                  const tauxAnnee = tauxAnnuel2030 * (1 - (i - 1) * 0.02);
-                  collecte = Math.round(collecte * (1 + tauxAnnee / 100));
-                  dons = Math.round(dons * (1 + (tauxAnnee * 0.85) / 100));
-                  trajectory.push({ year: 2025 + i, collecte, dons });
-                }
-                
-                const collecte2030 = trajectory[5].collecte;
-                const dons2030 = trajectory[5].dons;
-                const dm2030 = dons2030 > 0 ? Math.round(collecte2030 / dons2030) : 0;
-                const croissance5ans = client.collecte2025 > 0 ? ((collecte2030 / client.collecte2025) - 1) * 100 : 0;
-                
-                return (
-                  <>
-                    {/* EN-TÊTE CLIENT */}
-                    <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1) 0%, rgba(0,153,255,0.05) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
-                      <h3 style={{ fontSize: '18px', margin: '0 0 8px', color: '#00d9ff' }}>{client.nom}</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}>{client.categorie} • {projectionType === 'fin_annee' ? 'Campagne FA' : projectionType === 'ifi' ? 'Campagne IFI' : 'Collecte annuelle'}</p>
-                    </div>
+              )}
+
+              {/* ÉTAPE 2 : Choix du type de campagne */}
+              {projectionStep === 2 && (
+                <div style={{ textAlign: 'center', padding: '40px 20px' }}>
+                  <button 
+                    onClick={() => setProjectionStep(1)}
+                    style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 20px', color: '#fff', fontSize: '14px', cursor: 'pointer', marginBottom: '24px' }}
+                  >
+                    ← Retour
+                  </button>
+                  
+                  <h1 style={{ fontSize: '28px', fontWeight: '700', marginBottom: '8px', color: '#fff' }}>
+                    Projections pour <span style={{ color: '#00d9ff' }}>{firebaseAssociations.find(a => a.id === projectionClientId)?.nom}</span>
+                  </h1>
+                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '48px' }}>Quelle campagne souhaitez-vous projeter ?</p>
+                  
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+                    {/* FA */}
+                    {(() => {
+                      const client = firebaseAssociations.find(a => a.id === projectionClientId);
+                      const hasFA = client?.campagnes?.fa;
+                      return (
+                        <div 
+                          onClick={() => { if (hasFA) { setProjectionType('fin_annee'); setProjectionStep(3); setProjectionLaunched(false); } }}
+                          style={{ 
+                            background: hasFA ? 'linear-gradient(135deg, rgba(255,152,0,0.15) 0%, rgba(255,193,7,0.1) 100%)' : 'rgba(255,255,255,0.02)',
+                            borderRadius: '20px', 
+                            padding: '40px 32px', 
+                            border: hasFA ? '2px solid rgba(255,152,0,0.3)' : '2px solid rgba(255,255,255,0.1)',
+                            cursor: hasFA ? 'pointer' : 'not-allowed',
+                            transition: 'all 0.3s',
+                            opacity: hasFA ? 1 : 0.5
+                          }}
+                          onMouseOver={(e) => { if (hasFA) { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(255,152,0,0.2)'; } }}
+                          onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                        >
+                          <div style={{ fontSize: '56px', marginBottom: '20px' }}>🎄</div>
+                          <h3 style={{ fontSize: '22px', fontWeight: '700', color: hasFA ? '#ffb74d' : 'rgba(255,255,255,0.3)', marginBottom: '8px' }}>Fin d'année</h3>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>
+                            {hasFA ? 'Campagne FA 25 vs 24' : 'Pas de données FA'}
+                          </p>
+                        </div>
+                      );
+                    })()}
                     
-                    {/* SITUATION ACTUELLE */}
-                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '24px' }}>
-                      <h3 style={{ fontSize: '14px', marginBottom: '16px', color: '#fff' }}>📊 Situation actuelle (2024 → 2025)</h3>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte 2024</p>
-                          <p style={{ color: '#fff', fontSize: '18px', fontWeight: '700', margin: 0 }}>{formatMontant(client.collecte2024)}</p>
+                    {/* IFI */}
+                    {(() => {
+                      const client = firebaseAssociations.find(a => a.id === projectionClientId);
+                      const hasIFI = client?.campagnes?.ifi;
+                      return (
+                        <div 
+                          onClick={() => { if (hasIFI) { setProjectionType('ifi'); setProjectionStep(3); setProjectionLaunched(false); } }}
+                          style={{ 
+                            background: hasIFI ? 'linear-gradient(135deg, rgba(156,39,176,0.15) 0%, rgba(186,104,200,0.1) 100%)' : 'rgba(255,255,255,0.02)',
+                            borderRadius: '20px', 
+                            padding: '40px 32px', 
+                            border: hasIFI ? '2px solid rgba(156,39,176,0.3)' : '2px solid rgba(255,255,255,0.1)',
+                            cursor: hasIFI ? 'pointer' : 'not-allowed',
+                            transition: 'all 0.3s',
+                            opacity: hasIFI ? 1 : 0.5
+                          }}
+                          onMouseOver={(e) => { if (hasIFI) { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(156,39,176,0.2)'; } }}
+                          onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                        >
+                          <div style={{ fontSize: '56px', marginBottom: '20px' }}>💎</div>
+                          <h3 style={{ fontSize: '22px', fontWeight: '700', color: hasIFI ? '#ce93d8' : 'rgba(255,255,255,0.3)', marginBottom: '8px' }}>IFI</h3>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>
+                            {hasIFI ? 'Campagne IFI 25 vs 24' : 'Pas de données IFI'}
+                          </p>
                         </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte 2025</p>
-                          <p style={{ color: '#00d9ff', fontSize: '18px', fontWeight: '700', margin: 0 }}>{formatMontant(client.collecte2025)}</p>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Évolution</p>
-                          <p style={{ color: evol2025 >= 0 ? '#4caf50' : '#ff5252', fontSize: '18px', fontWeight: '700', margin: 0 }}>{evol2025 >= 0 ? '+' : ''}{evol2025.toFixed(1)}%</p>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Don moyen 2025</p>
-                          <p style={{ color: '#ffc107', fontSize: '18px', fontWeight: '700', margin: 0 }}>{Math.round(dm2025)} €</p>
-                        </div>
-                      </div>
-                    </div>
+                      );
+                    })()}
                     
-                    {/* PROJECTION 2026 */}
-                    <div style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.15) 0%, rgba(103,58,183,0.1) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(156,39,176,0.3)', marginBottom: '24px' }}>
-                      <h3 style={{ fontSize: '14px', marginBottom: '16px', color: '#ba68c8' }}>🔮 Projection 2026</h3>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte projetée</p>
-                          <p style={{ color: '#4caf50', fontSize: '20px', fontWeight: '700', margin: 0 }}>{formatMontant(collecte2026)}</p>
+                    {/* Annuelle */}
+                    {(() => {
+                      const client = firebaseAssociations.find(a => a.id === projectionClientId);
+                      const hasAnnuelle = client?.campagnes?.annuelle;
+                      return (
+                        <div 
+                          onClick={() => { if (hasAnnuelle) { setProjectionType('annuelle'); setProjectionStep(3); setProjectionLaunched(false); } }}
+                          style={{ 
+                            background: hasAnnuelle ? 'linear-gradient(135deg, rgba(76,175,80,0.15) 0%, rgba(129,199,132,0.1) 100%)' : 'rgba(255,255,255,0.02)',
+                            borderRadius: '20px', 
+                            padding: '40px 32px', 
+                            border: hasAnnuelle ? '2px solid rgba(76,175,80,0.3)' : '2px solid rgba(255,255,255,0.1)',
+                            cursor: hasAnnuelle ? 'pointer' : 'not-allowed',
+                            transition: 'all 0.3s',
+                            opacity: hasAnnuelle ? 1 : 0.5
+                          }}
+                          onMouseOver={(e) => { if (hasAnnuelle) { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(76,175,80,0.2)'; } }}
+                          onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                        >
+                          <div style={{ fontSize: '56px', marginBottom: '20px' }}>📅</div>
+                          <h3 style={{ fontSize: '22px', fontWeight: '700', color: hasAnnuelle ? '#81c784' : 'rgba(255,255,255,0.3)', marginBottom: '8px' }}>Annuelle</h3>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>
+                            {hasAnnuelle ? 'Collecte annuelle 25 vs 24' : 'Pas de données annuelles'}
+                          </p>
                         </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Taux appliqué</p>
-                          <p style={{ color: '#ba68c8', fontSize: '20px', fontWeight: '700', margin: 0 }}>+{tauxProjection2026.toFixed(1)}%</p>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Dons projetés</p>
-                          <p style={{ color: '#ffc107', fontSize: '20px', fontWeight: '700', margin: 0 }}>{formatNumber(dons2026)}</p>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Don moyen projeté</p>
-                          <p style={{ color: '#fff', fontSize: '20px', fontWeight: '700', margin: 0 }}>{dm2026} €</p>
-                        </div>
-                      </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              )}
+
+              {/* ÉTAPE 3 : Résultats des projections */}
+              {projectionStep === 3 && (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
+                    <button onClick={() => { setProjectionStep(2); setProjectionLaunched(false); }} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>← Retour</button>
+                    <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '600' }}>
+                      🏢 {firebaseAssociations.find(a => a.id === projectionClientId)?.nom}
+                    </span>
+                    <span style={{ 
+                      background: projectionType === 'fin_annee' ? 'rgba(255,152,0,0.2)' : projectionType === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)',
+                      color: projectionType === 'fin_annee' ? '#ffb74d' : projectionType === 'ifi' ? '#ce93d8' : '#81c784',
+                      padding: '8px 16px',
+                      borderRadius: '20px',
+                      fontSize: '14px',
+                      fontWeight: '600'
+                    }}>
+                      {projectionType === 'fin_annee' ? '🎄 Fin d\'année' : projectionType === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
+                    </span>
+                  </div>
+
+                  {!projectionLaunched ? (
+                    <div style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.1) 0%, rgba(103,58,183,0.1) 100%)', borderRadius: '20px', padding: '60px 40px', border: '1px solid rgba(156,39,176,0.2)', textAlign: 'center' }}>
+                      {projectionLoading ? (
+                        <>
+                          <div style={{ fontSize: '80px', marginBottom: '24px', animation: 'bounce 0.6s infinite alternate' }}>🚀</div>
+                          <style>{`@keyframes bounce { 0% { transform: translateY(0); } 100% { transform: translateY(-20px); } }`}</style>
+                          <h3 style={{ color: '#ba68c8', fontSize: '20px', marginBottom: '16px' }}>Calcul des projections en cours...</h3>
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '20px' }}>
+                            {[0, 1, 2].map(i => (
+                              <div key={i} style={{ width: '12px', height: '12px', background: '#ba68c8', borderRadius: '50%', animation: `pulse 1s infinite ${i * 0.2}s` }}></div>
+                            ))}
+                          </div>
+                          <style>{`@keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }`}</style>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px' }}>Analyse des données et génération des projections...</p>
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ fontSize: '72px', marginBottom: '24px' }}>🚀</div>
+                          <h3 style={{ color: '#fff', fontSize: '20px', marginBottom: '12px' }}>Prêt à lancer les projections ?</h3>
+                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
+                            Les projections seront calculées pour <strong style={{ color: '#00d9ff' }}>{firebaseAssociations.find(a => a.id === projectionClientId)?.nom}</strong>
+                          </p>
+                          <button 
+                            onClick={() => {
+                              setProjectionLoading(true);
+                              setTimeout(() => {
+                                setProjectionLoading(false);
+                                setProjectionLaunched(true);
+                              }, 2500);
+                            }}
+                            style={{ 
+                              padding: '16px 40px', 
+                              background: 'linear-gradient(135deg, #9c27b0 0%, #673ab7 100%)', 
+                              border: 'none', 
+                              borderRadius: '12px', 
+                              color: '#fff', 
+                              fontSize: '16px', 
+                              fontWeight: '600', 
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '10px',
+                              margin: '0 auto',
+                              boxShadow: '0 4px 20px rgba(156,39,176,0.4)'
+                            }}
+                          >
+                            <span style={{ fontSize: '20px' }}>🚀</span> Lancer la projection
+                          </button>
+                        </>
+                      )}
                     </div>
+                  ) : (() => {
+                    // Récupérer les données du client pour le type sélectionné
+                    const firebaseClient = firebaseAssociations.find(a => a.id === projectionClientId);
+                    const campagneKey = projectionType === 'fin_annee' ? 'fa' : projectionType;
+                    const campagneData = firebaseClient?.campagnes?.[campagneKey];
                     
-                    {/* VISION 2030 */}
-                    <div style={{ background: 'linear-gradient(135deg, rgba(255,152,0,0.15) 0%, rgba(255,193,7,0.1) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,152,0,0.3)', marginBottom: '24px' }}>
-                      <h3 style={{ fontSize: '14px', marginBottom: '8px', color: '#ffc107' }}>🚀 Vision 2030</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', marginBottom: '16px' }}>Projection sur 5 ans • Taux moyen annuel : ~{tauxAnnuel2030.toFixed(0)}%</p>
-                      
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px', marginBottom: '20px' }}>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte 2030</p>
-                          <p style={{ color: '#ffc107', fontSize: '20px', fontWeight: '700', margin: 0 }}>{formatMontant(collecte2030)}</p>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Croissance 5 ans</p>
-                          <p style={{ color: '#4caf50', fontSize: '20px', fontWeight: '700', margin: 0 }}>+{croissance5ans.toFixed(0)}%</p>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Dons 2030</p>
-                          <p style={{ color: '#ffc107', fontSize: '20px', fontWeight: '700', margin: 0 }}>{formatNumber(dons2030)}</p>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Don moyen 2030</p>
-                          <p style={{ color: '#fff', fontSize: '20px', fontWeight: '700', margin: 0 }}>{dm2030} €</p>
-                        </div>
-                      </div>
-                      
-                      {/* Graphique trajectoire */}
-                      <div id="trajectory-chart" style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: 0 }}>📈 Trajectoire de croissance</p>
-                          <div style={{ display: 'flex', gap: '8px' }}>
-                            <button 
-                              onClick={() => {
-                                const el = document.getElementById('trajectory-chart');
-                                if (el && window.html2canvas) {
-                                  html2canvas(el, { backgroundColor: '#1a1a2e' }).then(canvas => {
-                                    canvas.toBlob(blob => {
-                                      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                                      alert('✅ Graphique copié !');
-                                    });
-                                  });
-                                }
-                              }}
-                              style={{ padding: '4px 8px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                            >
-                              📋 Copier
-                            </button>
-                            <button 
-                              onClick={() => {
-                                const el = document.getElementById('trajectory-chart');
-                                if (el && window.html2canvas) {
-                                  html2canvas(el, { backgroundColor: '#1a1a2e' }).then(canvas => {
-                                    const link = document.createElement('a');
-                                    link.download = 'trajectoire-2030.png';
-                                    link.href = canvas.toDataURL('image/png');
-                                    link.click();
-                                  });
-                                }
-                              }}
-                              style={{ padding: '4px 8px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                            >
-                              📥 Télécharger
-                            </button>
+                    if (!campagneData) return <p style={{ color: '#ff5252' }}>Données non disponibles</p>;
+                    
+                    const client = {
+                      nom: firebaseClient.nom,
+                      categorie: firebaseClient.secteur,
+                      collecte2024: campagneData.collecte2024 || 0,
+                      collecte2025: campagneData.collecte2025 || 0,
+                      dons2024: campagneData.dons2024 || 0,
+                      dons2025: campagneData.dons2025 || 0
+                    };
+                    
+                    // Calcul évolution 2024→2025
+                    const evol2025 = client.collecte2024 > 0 ? ((client.collecte2025 - client.collecte2024) / client.collecte2024 * 100) : 0;
+                    const dm2024 = client.dons2024 > 0 ? client.collecte2024 / client.dons2024 : 0;
+                    const dm2025 = client.dons2025 > 0 ? client.collecte2025 / client.dons2025 : 0;
+                    
+                    // Calcul taux projection 2026
+                    let tauxProjection2026;
+                    if (evol2025 >= 15) {
+                      tauxProjection2026 = 16 + (client.collecte2025 < 1000000 ? 1 : 0.5);
+                    } else if (evol2025 < 10) {
+                      if (client.collecte2025 < 500000) tauxProjection2026 = 13;
+                      else if (client.collecte2025 < 1000000) tauxProjection2026 = 12;
+                      else tauxProjection2026 = 11;
+                    } else {
+                      tauxProjection2026 = evol2025 * 0.95;
+                    }
+                    
+                    // Projection 2026
+                    const collecte2026 = Math.round(client.collecte2025 * (1 + tauxProjection2026 / 100));
+                    const dons2026 = Math.round(client.dons2025 * (1 + (tauxProjection2026 * 0.85) / 100));
+                    const dm2026 = dons2026 > 0 ? Math.round(collecte2026 / dons2026) : 0;
+                    
+                    // Vision 2030
+                    let tauxAnnuel2030;
+                    if (evol2025 >= 15) tauxAnnuel2030 = 14;
+                    else if (evol2025 < 10) {
+                      if (client.collecte2025 < 500000) tauxAnnuel2030 = 12;
+                      else if (client.collecte2025 < 1000000) tauxAnnuel2030 = 11;
+                      else tauxAnnuel2030 = 10;
+                    } else {
+                      tauxAnnuel2030 = evol2025 * 0.85;
+                    }
+                    
+                    let collecte = client.collecte2025;
+                    let dons = client.dons2025;
+                    const trajectory = [{ year: 2025, collecte: client.collecte2025, dons: client.dons2025 }];
+                    for (let i = 1; i <= 5; i++) {
+                      const tauxAnnee = tauxAnnuel2030 * (1 - (i - 1) * 0.02);
+                      collecte = Math.round(collecte * (1 + tauxAnnee / 100));
+                      dons = Math.round(dons * (1 + (tauxAnnee * 0.85) / 100));
+                      trajectory.push({ year: 2025 + i, collecte, dons });
+                    }
+                    
+                    const collecte2030 = trajectory[5].collecte;
+                    const dons2030 = trajectory[5].dons;
+                    const dm2030 = dons2030 > 0 ? Math.round(collecte2030 / dons2030) : 0;
+                    const croissance5ans = client.collecte2025 > 0 ? ((collecte2030 / client.collecte2025) - 1) * 100 : 0;
+                    
+                    return (
+                      <>
+                        {/* SITUATION ACTUELLE */}
+                        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '24px' }}>
+                          <h3 style={{ fontSize: '14px', marginBottom: '16px', color: '#fff' }}>📊 Situation actuelle (2024 → 2025)</h3>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte 2024</p>
+                              <p style={{ color: '#fff', fontSize: '18px', fontWeight: '700', margin: 0 }}>{formatMontant(client.collecte2024)}</p>
+                            </div>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte 2025</p>
+                              <p style={{ color: '#00d9ff', fontSize: '18px', fontWeight: '700', margin: 0 }}>{formatMontant(client.collecte2025)}</p>
+                            </div>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Évolution</p>
+                              <p style={{ color: evol2025 >= 0 ? '#4caf50' : '#ff5252', fontSize: '18px', fontWeight: '700', margin: 0 }}>{evol2025 >= 0 ? '+' : ''}{evol2025.toFixed(1)}%</p>
+                            </div>
                           </div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '180px' }}>
-                          {trajectory.map((item, i) => {
-                            const maxCollecte = trajectory[trajectory.length - 1].collecte;
-                            const minCollecte = trajectory[0].collecte;
-                            const heightPercent = 40 + ((item.collecte - minCollecte) / (maxCollecte - minCollecte)) * 60;
-                            const colors = ['#00d9ff', '#ba68c8', '#9c27b0', '#ff9800', '#ff5722', '#ffc107'];
-                            return (
-                              <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
-                                <div style={{ 
-                                  background: colors[i], 
-                                  width: '100%', 
-                                  height: `${heightPercent}%`, 
-                                  borderRadius: '8px 8px 0 0', 
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  padding: '8px 4px'
-                                }}>
-                                  <p style={{ 
-                                    color: '#fff', 
-                                    fontSize: '18px', 
-                                    fontWeight: '800', 
-                                    margin: 0,
-                                    textShadow: '0 2px 4px rgba(0,0,0,0.5)'
-                                  }}>
-                                    {(item.collecte / 1000000).toFixed(2)}
-                                  </p>
-                                  <p style={{ 
-                                    color: 'rgba(255,255,255,0.85)', 
-                                    fontSize: '11px', 
-                                    fontWeight: '600',
-                                    margin: 0 
-                                  }}>M€</p>
-                                </div>
-                                <p style={{ color: colors[i], fontSize: '13px', fontWeight: '700', margin: '8px 0 0' }}>{item.year}</p>
-                              </div>
-                            );
-                          })}
+                        
+                        {/* PROJECTION 2026 */}
+                        <div style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.15) 0%, rgba(103,58,183,0.1) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(156,39,176,0.25)', marginBottom: '24px' }}>
+                          <h3 style={{ fontSize: '14px', marginBottom: '16px', color: '#ba68c8' }}>🚀 Projection 2026</h3>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte projetée</p>
+                              <p style={{ color: '#ba68c8', fontSize: '18px', fontWeight: '700', margin: 0 }}>{formatMontant(collecte2026)}</p>
+                            </div>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Dons projetés</p>
+                              <p style={{ color: '#ba68c8', fontSize: '18px', fontWeight: '700', margin: 0 }}>{formatNumber(dons2026)}</p>
+                            </div>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Croissance estimée</p>
+                              <p style={{ color: '#4caf50', fontSize: '18px', fontWeight: '700', margin: 0 }}>+{tauxProjection2026.toFixed(1)}%</p>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                    
-                    {/* MÉTHODE */}
-                    <div style={{ padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.05)' }}>
-                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0, fontStyle: 'italic' }}>
-                        💡 <strong>Méthode :</strong> Évol ≥15% → projection 16-17% • Évol &lt;10% → projection 11-13% selon taille • Vision 2030 : taux annuel avec légère décroissance pour maturité du marché
-                      </p>
-                    </div>
-                  </>
-                );
-              })()}
+                        
+                        {/* VISION 2030 */}
+                        <div style={{ background: 'linear-gradient(135deg, rgba(255,193,7,0.1) 0%, rgba(255,152,0,0.1) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,193,7,0.25)', marginBottom: '24px' }}>
+                          <h3 style={{ fontSize: '14px', marginBottom: '16px', color: '#ffc107' }}>🌟 Vision 2030</h3>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Collecte 2030</p>
+                              <p style={{ color: '#ffc107', fontSize: '18px', fontWeight: '700', margin: 0 }}>{formatMontant(collecte2030)}</p>
+                            </div>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Don moyen 2030</p>
+                              <p style={{ color: '#ffc107', fontSize: '18px', fontWeight: '700', margin: 0 }}>{dm2030} €</p>
+                            </div>
+                            <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 4px' }}>Croissance 5 ans</p>
+                              <p style={{ color: '#4caf50', fontSize: '18px', fontWeight: '700', margin: 0 }}>+{croissance5ans.toFixed(0)}%</p>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        {/* TRAJECTOIRE */}
+                        <div id="trajectory-chart" style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '24px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                            <h3 style={{ fontSize: '14px', color: '#fff', margin: 0 }}>📈 Trajectoire de croissance</h3>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                              <button onClick={() => { const el = document.getElementById('trajectory-chart'); if (el && window.html2canvas) { html2canvas(el, { backgroundColor: '#1a1a2e' }).then(canvas => { canvas.toBlob(blob => { navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); alert('📋 Graphique copié !'); }); }); } }} style={{ padding: '6px 12px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#00d9ff', fontSize: '11px', cursor: 'pointer' }}>📋 Copier</button>
+                              <button onClick={() => { const el = document.getElementById('trajectory-chart'); if (el && window.html2canvas) { html2canvas(el, { backgroundColor: '#1a1a2e' }).then(canvas => { const link = document.createElement('a'); link.download = `trajectoire-${client.nom}.png`; link.href = canvas.toDataURL(); link.click(); }); } }} style={{ padding: '6px 12px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#4caf50', fontSize: '11px', cursor: 'pointer' }}>📥 Télécharger</button>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '180px' }}>
+                            {trajectory.map((item, i) => {
+                              const maxCollecte = trajectory[trajectory.length - 1].collecte;
+                              const minCollecte = trajectory[0].collecte;
+                              const heightPercent = 40 + ((item.collecte - minCollecte) / (maxCollecte - minCollecte)) * 60;
+                              const colors = ['#00d9ff', '#ba68c8', '#9c27b0', '#ff9800', '#ff5722', '#ffc107'];
+                              return (
+                                <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                                  <div style={{ background: colors[i], width: '100%', height: `${heightPercent}%`, borderRadius: '8px 8px 0 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '8px 4px' }}>
+                                    <p style={{ color: '#fff', fontSize: '18px', fontWeight: '800', margin: 0, textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>{(item.collecte / 1000000).toFixed(2)}</p>
+                                    <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '11px', fontWeight: '600', margin: 0 }}>M€</p>
+                                  </div>
+                                  <p style={{ color: colors[i], fontSize: '13px', fontWeight: '700', margin: '8px 0 0' }}>{item.year}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        
+                        {/* MÉTHODE */}
+                        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0, fontStyle: 'italic' }}>
+                            💡 <strong>Méthode :</strong> Évol ≥15% → projection 16-17% • Évol &lt;10% → projection 11-13% selon taille • Vision 2030 : taux annuel avec légère décroissance
+                          </p>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </>
+              )}
             </>
           )}
         </main>
