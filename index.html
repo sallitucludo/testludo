@@ -1923,7 +1923,7 @@ Règles:
                       <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Saisie manuelle</h3>
                       <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Entrez les données directement</p>
                       <button 
-                        onClick={() => { setAddStatsMode('manual'); setAddStatsStep(4); }}
+                        onClick={() => { setAddStatsMode('manual'); setAddStatsMultiData([{ nom: '', secteur: CATEGORIES[0] }]); setAddStatsStep(4); }}
                         style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}
                       >
                         Saisir manuellement
