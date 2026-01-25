@@ -265,12 +265,17 @@ function App() {
   
   // Fonction pour afficher un modal de succès
   const showSuccessModal = (title, message) => {
-    setCustomModal({ show: true, type: 'success', title, message, details: [], onConfirm: () => setCustomModal({...customModal, show: false}), onCancel: null });
+    setCustomModal({ show: true, type: 'success', title, message, details: [], onConfirm: () => setCustomModal(m => ({...m, show: false})), onCancel: null });
+  };
+  
+  // Fonction pour afficher un modal d'erreur
+  const showErrorModal = (title, message) => {
+    setCustomModal({ show: true, type: 'error', title, message, details: [], onConfirm: () => setCustomModal(m => ({...m, show: false})), onCancel: null });
   };
   
   // Fonction pour afficher un modal de confirmation
   const showConfirmModal = (title, message, details, onConfirm) => {
-    setCustomModal({ show: true, type: 'warning', title, message, details, onConfirm: () => { setCustomModal({...customModal, show: false}); onConfirm(); }, onCancel: () => setCustomModal({...customModal, show: false}) });
+    setCustomModal({ show: true, type: 'warning', title, message, details, onConfirm: () => { setCustomModal(m => ({...m, show: false})); onConfirm(); }, onCancel: () => setCustomModal(m => ({...m, show: false})) });
   };
 
   // Charger les benchmarks depuis Firebase au démarrage
@@ -2880,9 +2885,9 @@ Règles:
                               try {
                                 const mergedCampagneData = { ...existingCampagne, ...campagneData };
                                 await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
-                                alert('✅ Données ajoutées !');
+                                showSuccessModal('Données ajoutées !', 'Les données ont été enregistrées avec succès');
                                 setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
-                              } catch (error) { alert('Erreur: ' + error.message); }
+                              } catch (error) { showErrorModal('Erreur', error.message); }
                               setAddStatsSaving(false);
                             }
                           }
@@ -3138,11 +3143,11 @@ Règles:
                               [`campagnes.${updateConfirmData.campagneType}`]: mergedCampagneData, 
                               lastUpdate: new Date().toISOString() 
                             });
-                            alert('✅ Données mises à jour !');
+                            showSuccessModal('Mise à jour réussie !', 'Les données ont été mises à jour');
                             setShowUpdateConfirm(false); 
                             setUpdateConfirmData(null);
                             setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
-                          } catch (error) { alert('Erreur: ' + error.message); }
+                          } catch (error) { showErrorModal('Erreur', error.message); }
                           setAddStatsSaving(false);
                         }}
                         disabled={addStatsSaving}
@@ -3235,7 +3240,7 @@ Règles:
                               } catch (e) { errors++; console.error(e); }
                             }
                             
-                            alert(`✅ Terminé !\n${saved} client(s) mis à jour\n${created} nouveau(x) client(s) créé(s)${errors > 0 ? `\n${errors} erreur(s)` : ''}`);
+                            showSuccessModal('Enregistrement réussi !', `${saved} client(s) mis à jour, ${created} nouveau(x) créé(s)${errors > 0 ? `, ${errors} erreur(s)` : ''}`);
                             setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsNbAssos(1);
                           } 
                           // Mode single client
@@ -3246,9 +3251,9 @@ Règles:
                               const { nom, secteur, campagne, ...campagneFields } = addStatsPendingData;
                               const campagneData = { ...campagneFields };
                               await db.collection('associations_data').add({ nom: addStatsConfirmName.trim(), nomNormalized: nomNormalized, secteur: addStatsPendingData.secteur, campagnes: { [addStatsPendingData.campagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
-                              alert('✅ Nouveau client créé avec succès !');
+                              showSuccessModal('Client créé !', 'Nouveau client créé avec succès');
                               setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025vs2024'); setAddStatsExtraYears([]);
-                            } catch (error) { console.error('Erreur Firebase:', error); alert('Erreur lors de la création'); }
+                            } catch (error) { console.error('Erreur Firebase:', error); showErrorModal('Erreur', 'Erreur lors de la création du client'); }
                           }
                           
                           setAddStatsSaving(false);
@@ -3461,12 +3466,12 @@ Règles:
                         onClick={async () => {
                           try {
                             await db.collection('associations_data').doc(deleteClientId).delete();
-                            alert('✅ Client supprimé avec succès !');
+                            showSuccessModal('Client supprimé', 'Le client a été supprimé avec succès');
                             setDeleteClientId(null);
                             setDeleteClientName('');
                           } catch (error) {
                             console.error('Erreur suppression:', error);
-                            alert('Erreur lors de la suppression');
+                            showErrorModal('Erreur', 'Erreur lors de la suppression');
                           }
                         }}
                         style={{ flex: 1, padding: '14px', background: '#ff5252', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}
@@ -4775,7 +4780,8 @@ Règles:
           <style>{`
             @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
             @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-            @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+            @keyframes modalPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+            @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
           `}</style>
           <div style={{ 
             background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)', 
@@ -4783,15 +4789,17 @@ Règles:
             padding: '0', 
             maxWidth: '450px', 
             width: '100%', 
-            border: customModal.type === 'success' ? '2px solid rgba(76,175,80,0.4)' : '2px solid rgba(255,152,0,0.4)',
-            boxShadow: customModal.type === 'success' ? '0 25px 80px rgba(76,175,80,0.3)' : '0 25px 80px rgba(255,152,0,0.3)',
+            border: customModal.type === 'success' ? '2px solid rgba(76,175,80,0.4)' : customModal.type === 'error' ? '2px solid rgba(255,82,82,0.4)' : '2px solid rgba(255,152,0,0.4)',
+            boxShadow: customModal.type === 'success' ? '0 25px 80px rgba(76,175,80,0.3)' : customModal.type === 'error' ? '0 25px 80px rgba(255,82,82,0.3)' : '0 25px 80px rgba(255,152,0,0.3)',
             overflow: 'hidden',
-            animation: 'slideUp 0.3s ease'
+            animation: customModal.type === 'error' ? 'slideUp 0.3s ease, shake 0.5s ease' : 'slideUp 0.3s ease'
           }}>
             {/* Header avec icône */}
             <div style={{ 
               background: customModal.type === 'success' 
                 ? 'linear-gradient(135deg, rgba(76,175,80,0.2) 0%, rgba(129,199,132,0.1) 100%)' 
+                : customModal.type === 'error'
+                ? 'linear-gradient(135deg, rgba(255,82,82,0.2) 0%, rgba(255,82,82,0.1) 100%)'
                 : 'linear-gradient(135deg, rgba(255,152,0,0.2) 0%, rgba(255,193,7,0.1) 100%)',
               padding: '32px 24px',
               textAlign: 'center'
@@ -4800,6 +4808,8 @@ Règles:
                 width: '80px', height: '80px', 
                 background: customModal.type === 'success' 
                   ? 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)' 
+                  : customModal.type === 'error'
+                  ? 'linear-gradient(135deg, #ff5252 0%, #ff1744 100%)'
                   : 'linear-gradient(135deg, #ff9800 0%, #ffc107 100%)',
                 borderRadius: '50%', 
                 margin: '0 auto 20px', 
@@ -4807,10 +4817,12 @@ Règles:
                 fontSize: '40px',
                 boxShadow: customModal.type === 'success' 
                   ? '0 10px 40px rgba(76,175,80,0.4)' 
+                  : customModal.type === 'error'
+                  ? '0 10px 40px rgba(255,82,82,0.4)'
                   : '0 10px 40px rgba(255,152,0,0.4)',
-                animation: customModal.type === 'success' ? 'pulse 2s ease infinite' : 'none'
+                animation: customModal.type === 'success' ? 'modalPulse 2s ease infinite' : 'none'
               }}>
-                {customModal.type === 'success' ? '✓' : '⚠️'}
+                {customModal.type === 'success' ? '✓' : customModal.type === 'error' ? '✕' : '⚠️'}
               </div>
               <h3 style={{ 
                 color: '#fff', 
@@ -4892,6 +4904,8 @@ Règles:
                   padding: '14px 24px', 
                   background: customModal.type === 'success' 
                     ? 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)' 
+                    : customModal.type === 'error'
+                    ? 'linear-gradient(135deg, #ff5252 0%, #ff1744 100%)'
                     : 'linear-gradient(135deg, #ff9800 0%, #ffc107 100%)', 
                   border: 'none', 
                   borderRadius: '12px', 
@@ -4901,13 +4915,15 @@ Règles:
                   cursor: 'pointer',
                   boxShadow: customModal.type === 'success' 
                     ? '0 4px 15px rgba(76,175,80,0.4)' 
+                    : customModal.type === 'error'
+                    ? '0 4px 15px rgba(255,82,82,0.4)'
                     : '0 4px 15px rgba(255,152,0,0.4)',
                   transition: 'all 0.2s ease'
                 }}
                 onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
                 onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
               >
-                {customModal.type === 'success' ? 'OK' : 'Confirmer'}
+                {customModal.type === 'success' || customModal.type === 'error' ? 'OK' : 'Confirmer'}
               </button>
             </div>
           </div>
