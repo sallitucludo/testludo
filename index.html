@@ -994,7 +994,7 @@ Règles:
         </nav>
 
         <main className="main-content" style={{ flex: 1, padding: '32px', maxWidth: '1200px', width: '100%' }}>
-          {activeTab !== 'associations' && (
+          {activeTab !== 'associations' && activeTab !== 'graphiques' && activeTab !== 'addstats' && (
             <div style={{ display: 'flex', gap: '16px', marginBottom: '28px', flexWrap: 'wrap' }}>
               <select value={filterCategorie} onChange={(e) => setFilterCategorie(e.target.value)} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer', flex: '1', minWidth: '150px' }}>
                 <option value="all">Tous secteurs</option>
@@ -2514,14 +2514,14 @@ Règles:
               {/* ÉTAPE 3 : Dashboard */}
               {dashboardStep === 3 && (
                 <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '16px' }}>
                     <button 
                       onClick={() => { setDashboardStep(1); setGraphFilterType(''); setGraphFilterMontant(''); }}
                       style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
                     >
                       ← Changer de campagne
                     </button>
-                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
                       <span style={{ 
                         background: graphFilterType === 'fin_annee' ? 'rgba(255,152,0,0.2)' : graphFilterType === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)',
                         color: graphFilterType === 'fin_annee' ? '#ffb74d' : graphFilterType === 'ifi' ? '#ce93d8' : '#81c784',
@@ -2543,6 +2543,18 @@ Règles:
                         {graphFilterMontant === 'all' ? '👥 Tous' : graphFilterMontant === 'moins_1m' ? '🏠 < 1M€' : '🏢 ≥ 1M€'}
                       </span>
                     </div>
+                  </div>
+                  
+                  {/* Filtre secteur discret */}
+                  <div style={{ marginBottom: '24px' }}>
+                    <select 
+                      value={filterCategorie} 
+                      onChange={(e) => setFilterCategorie(e.target.value)} 
+                      style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', minWidth: '180px' }}
+                    >
+                      <option value="all">🏷️ Tous secteurs</option>
+                      {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                    </select>
                   </div>
               {(() => {
                 const graphAssociations = dashboardAssociations.filter(a => {
