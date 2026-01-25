@@ -3438,10 +3438,9 @@ Règles:
                         return dmB - dmA;
                       });
                       
-                      // Utiliser visibleId pour la comparaison
-                      const rankEvol = sortedByEvol.findIndex(a => a.visibleId === selectedAssoc.visibleId) + 1;
-                      const rankCollecte = sortedByCollecte.findIndex(a => a.visibleId === selectedAssoc.visibleId) + 1;
-                      const rankDonMoyen = sortedByDonMoyen.findIndex(a => a.visibleId === selectedAssoc.visibleId) + 1;
+                      const rankEvol = sortedByEvol.findIndex(a => a.id === selectedAssoc.id) + 1;
+                      const rankCollecte = sortedByCollecte.findIndex(a => a.id === selectedAssoc.id) + 1;
+                      const rankDonMoyen = sortedByDonMoyen.findIndex(a => a.id === selectedAssoc.id) + 1;
                       
                       if (rankEvol === 1) badges.push({ icon: '🚀', label: 'Meilleure progression', color: '#4caf50' });
                       else if (rankEvol <= 3) badges.push({ icon: '📈', label: 'Top 3 progression', color: '#8bc34a' });
@@ -3479,9 +3478,8 @@ Règles:
                       });
                       const sortedByCollecte = [...allAssosSameType].sort((a, b) => b.collecte2025 - a.collecte2025);
                       
-                      // Utiliser visibleId pour la comparaison car c'est l'ID Firebase original
-                      const rankEvol = sortedByEvol.findIndex(a => a.visibleId === selectedAssoc.visibleId) + 1;
-                      const rankCollecte = sortedByCollecte.findIndex(a => a.visibleId === selectedAssoc.visibleId) + 1;
+                      const rankEvol = sortedByEvol.findIndex(a => a.id === selectedAssoc.id) + 1;
+                      const rankCollecte = sortedByCollecte.findIndex(a => a.id === selectedAssoc.id) + 1;
                       
                       const getBarColor = (rank, total) => {
                         const pct = (total - rank + 1) / total;
