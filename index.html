@@ -4194,8 +4194,8 @@ Règles:
                 const moyEvolDmCat = getMoyenne(assocsSameCategorie.map(calcEvolDonMoyen));
                 
                 const renderBenchmarkCard = (title, total, subtitle, evolMarche, evolDmMarche, moyEvol, moyEvolDm) => {
-                  const positionCollecte = getPosition(evolCollecte, moyEvol);
-                  const positionDonMoyen = getPosition(evolDonMoyen, moyEvolDm);
+                  const positionCollecte = getPosition(evolCollecte, evolMarche);
+                  const positionDonMoyen = getPosition(evolDonMoyen, evolDmMarche);
                   const posCollecteText = getPositionText(positionCollecte);
                   const posDmText = getPositionText(positionDonMoyen);
                   
@@ -4212,7 +4212,7 @@ Règles:
                             <span style={{ color: posCollecteText.color, fontSize: '14px', fontWeight: '600' }}>{posCollecteText.text}</span>
                           </div>
                           <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '0' }}>
-                            Vous : <span style={{ color: evolCollecte >= 0 ? '#4caf50' : '#ff5252' }}>{evolCollecte >= 0 ? '+' : ''}{evolCollecte.toFixed(1)}%</span> • Moy : {moyEvol >= 0 ? '+' : ''}{moyEvol.toFixed(1)}%
+                            Vous : <span style={{ color: evolCollecte >= 0 ? '#4caf50' : '#ff5252' }}>{evolCollecte >= 0 ? '+' : ''}{evolCollecte.toFixed(1)}%</span> • Marché : {evolMarche >= 0 ? '+' : ''}{evolMarche.toFixed(1)}%
                           </p>
                         </div>
                         <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '10px', padding: '14px' }}>
@@ -4222,7 +4222,7 @@ Règles:
                             <span style={{ color: posDmText.color, fontSize: '14px', fontWeight: '600' }}>{posDmText.text}</span>
                           </div>
                           <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '0' }}>
-                            Vous : <span style={{ color: evolDonMoyen >= 0 ? '#4caf50' : '#ff5252' }}>{evolDonMoyen >= 0 ? '+' : ''}{evolDonMoyen.toFixed(1)}%</span> • Moy : {moyEvolDm >= 0 ? '+' : ''}{moyEvolDm.toFixed(1)}%
+                            Vous : <span style={{ color: evolDonMoyen >= 0 ? '#4caf50' : '#ff5252' }}>{evolDonMoyen >= 0 ? '+' : ''}{evolDonMoyen.toFixed(1)}%</span> • Marché : {evolDmMarche >= 0 ? '+' : ''}{evolDmMarche.toFixed(1)}%
                           </p>
                         </div>
                       </div>
