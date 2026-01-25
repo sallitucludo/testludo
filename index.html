@@ -2092,11 +2092,43 @@ Règles:
                         onClick={async () => {
                           const asso = addStatsMultiData[0];
                           if (!asso?.nom?.trim()) { alert('Veuillez saisir le nom du client'); return; }
-                          if (!asso?.collecte2024 || !asso?.collecte2025) { alert('Veuillez saisir au moins les collectes 2024 et 2025'); return; }
+                          
+                          // Validation selon la période
+                          if (addStatsPeriode === '2025vs2024') {
+                            if (!asso?.collecte2024 || !asso?.collecte2025) { alert('Veuillez saisir au moins les collectes 2024 et 2025'); return; }
+                          } else if (addStatsPeriode === '2023') {
+                            if (!asso?.collecte2023) { alert('Veuillez saisir au moins la collecte 2023'); return; }
+                          } else if (addStatsPeriode === '2022') {
+                            if (!asso?.collecte2022) { alert('Veuillez saisir au moins la collecte 2022'); return; }
+                          }
 
                           const nomNormalized = asso.nom.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
                           const existingClient = firebaseAssociations.find(a => a.nomNormalized === nomNormalized || a.nom.toLowerCase() === asso.nom.trim().toLowerCase());
-                          const dataToSave = { nom: asso.nom.trim(), secteur: asso.secteur, campagne: addStatsCampagne, collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1) };
+                          
+                          // Construire les données selon la période
+                          const campagneData = { lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                          
+                          if (addStatsPeriode === '2025vs2024') {
+                            campagneData.collecte2024 = parseFloat(asso.collecte2024) || 0;
+                            campagneData.collecte2025 = parseFloat(asso.collecte2025) || 0;
+                            campagneData.dons2024 = parseFloat(asso.dons2024) || 0;
+                            campagneData.dons2025 = parseFloat(asso.dons2025) || 0;
+                            campagneData.evolution = ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1);
+                          } else if (addStatsPeriode === '2023') {
+                            campagneData.collecte2023 = parseFloat(asso.collecte2023) || 0;
+                            campagneData.dons2023 = parseFloat(asso.dons2023) || 0;
+                            if (addStatsExtraYears.includes('2022')) { campagneData.collecte2022 = parseFloat(asso.collecte2022) || 0; campagneData.dons2022 = parseFloat(asso.dons2022) || 0; }
+                            if (addStatsExtraYears.includes('2021')) { campagneData.collecte2021 = parseFloat(asso.collecte2021) || 0; campagneData.dons2021 = parseFloat(asso.dons2021) || 0; }
+                            if (addStatsExtraYears.includes('2020')) { campagneData.collecte2020 = parseFloat(asso.collecte2020) || 0; campagneData.dons2020 = parseFloat(asso.dons2020) || 0; }
+                          } else if (addStatsPeriode === '2022') {
+                            campagneData.collecte2022 = parseFloat(asso.collecte2022) || 0;
+                            campagneData.dons2022 = parseFloat(asso.dons2022) || 0;
+                            if (addStatsExtraYears.includes('2023')) { campagneData.collecte2023 = parseFloat(asso.collecte2023) || 0; campagneData.dons2023 = parseFloat(asso.dons2023) || 0; }
+                            if (addStatsExtraYears.includes('2021')) { campagneData.collecte2021 = parseFloat(asso.collecte2021) || 0; campagneData.dons2021 = parseFloat(asso.dons2021) || 0; }
+                            if (addStatsExtraYears.includes('2020')) { campagneData.collecte2020 = parseFloat(asso.collecte2020) || 0; campagneData.dons2020 = parseFloat(asso.dons2020) || 0; }
+                          }
+                          
+                          const dataToSave = { nom: asso.nom.trim(), secteur: asso.secteur, campagne: addStatsCampagne, ...campagneData };
 
                           if (!existingClient) {
                             setAddStatsPendingData(dataToSave);
@@ -2105,10 +2137,12 @@ Règles:
                           } else {
                             setAddStatsSaving(true);
                             try {
-                              const campagneData = { collecte2024: dataToSave.collecte2024, collecte2025: dataToSave.collecte2025, dons2024: dataToSave.dons2024, dons2025: dataToSave.dons2025, evolution: dataToSave.evolution, lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
-                              await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
+                              // Fusionner avec les données existantes de la campagne
+                              const existingCampagne = existingClient.campagnes?.[addStatsCampagne] || {};
+                              const mergedCampagneData = { ...existingCampagne, ...campagneData };
+                              await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
                               alert('✅ Données mises à jour !');
-                              setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]);
+                              setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025vs2024'); setAddStatsExtraYears([]);
                             } catch (error) { alert('Erreur: ' + error.message); }
                             setAddStatsSaving(false);
                           }
@@ -2298,10 +2332,12 @@ Règles:
                           else if (addStatsPendingData?.nom) {
                             try {
                               const nomNormalized = addStatsConfirmName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-                              const campagneData = { collecte2024: addStatsPendingData.collecte2024, collecte2025: addStatsPendingData.collecte2025, dons2024: addStatsPendingData.dons2024, dons2025: addStatsPendingData.dons2025, evolution: addStatsPendingData.evolution, lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                              // Utiliser directement les données préparées (contient déjà les bonnes années)
+                              const { nom, secteur, campagne, ...campagneFields } = addStatsPendingData;
+                              const campagneData = { ...campagneFields };
                               await db.collection('associations_data').add({ nom: addStatsConfirmName.trim(), nomNormalized: nomNormalized, secteur: addStatsPendingData.secteur, campagnes: { [addStatsPendingData.campagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
                               alert('✅ Nouveau client créé avec succès !');
-                              setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]);
+                              setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025vs2024'); setAddStatsExtraYears([]);
                             } catch (error) { console.error('Erreur Firebase:', error); alert('Erreur lors de la création'); }
                           }
                           
