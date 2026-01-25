@@ -2548,26 +2548,30 @@ Règles:
                                 <div key={type} style={{ background: bgColor, borderRadius: '12px', padding: '18px', border: `1px solid ${borderColor}` }}>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                                     <p style={{ color: accentColor, fontSize: '13px', fontWeight: '600', margin: 0 }}>{emoji} {label}</p>
-                                    <span style={{ 
-                                      color: parseFloat(data.evolution) >= 0 ? '#4caf50' : '#ff5252', 
-                                      fontSize: '22px', 
-                                      fontWeight: '700' 
-                                    }}>
-                                      {parseFloat(data.evolution) >= 0 ? '+' : ''}{data.evolution}%
-                                    </span>
+                                    {data.evolution && (
+                                      <span style={{ 
+                                        color: parseFloat(data.evolution) >= 0 ? '#4caf50' : '#ff5252', 
+                                        fontSize: '18px', 
+                                        fontWeight: '700' 
+                                      }}>
+                                        {parseFloat(data.evolution) >= 0 ? '+' : ''}{data.evolution}%
+                                      </span>
+                                    )}
                                   </div>
                                   
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                                    <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '12px' }}>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px', textTransform: 'uppercase' }}>2024</p>
-                                      <p style={{ color: '#fff', fontSize: '15px', fontWeight: '600', margin: '0 0 2px' }}>{formatMontant(data.collecte2024)}</p>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatNumber(data.dons2024)} dons</p>
-                                    </div>
-                                    <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '12px' }}>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px', textTransform: 'uppercase' }}>2025</p>
-                                      <p style={{ color: '#4caf50', fontSize: '15px', fontWeight: '600', margin: '0 0 2px' }}>{formatMontant(data.collecte2025)}</p>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatNumber(data.dons2025)} dons</p>
-                                    </div>
+                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '8px' }}>
+                                    {['2025', '2024', '2023', '2022', '2021', '2020'].map(year => {
+                                      const collecte = data[`collecte${year}`];
+                                      const dons = data[`dons${year}`];
+                                      if (!collecte && collecte !== 0) return null;
+                                      return (
+                                        <div key={year} style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '10px' }}>
+                                          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px', textTransform: 'uppercase' }}>{year}</p>
+                                          <p style={{ color: year === '2025' ? '#4caf50' : '#fff', fontSize: '13px', fontWeight: '600', margin: '0 0 2px' }}>{formatMontant(collecte)}</p>
+                                          {dons > 0 && <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: 0 }}>{formatNumber(dons)} dons</p>}
+                                        </div>
+                                      );
+                                    })}
                                   </div>
                                 </div>
                               );
