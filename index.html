@@ -1389,176 +1389,94 @@ Règles:
 
           {activeTab === 'associations' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                <h2 style={{ fontSize: '24px', margin: 0 }}>Toutes les associations</h2>
-                {isAdmin ? (
-                  <button onClick={openNewForm} style={{ background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '10px', padding: '12px 24px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}>+ Nouvelle association</button>
-                ) : (
-                  <button onClick={() => setShowAccessDenied(true)} style={{ background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '10px', padding: '12px 24px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}>+ Nouvelle association</button>
-                )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <h2 style={{ fontSize: '24px', margin: 0 }}>📋 Mes clients</h2>
+                <span style={{ background: 'rgba(255,152,0,0.15)', color: '#ffb74d', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '600' }}>🔥 Firebase • {firebaseAssociations.length} client{firebaseAssociations.length > 1 ? 's' : ''}</span>
               </div>
-              {showForm && (
-                <div style={{ background: 'rgba(0,217,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.15)', marginBottom: '24px' }}>
-                  <h3 style={{ marginBottom: '20px' }}>{editingAssoc ? 'Modifier' : 'Nouvelle association'}</h3>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
-                    <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Nom *</label><input type="text" value={formNom} onChange={(e) => setFormNom(e.target.value)} style={inputStyle} /></div>
-                    <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Catégorie *</label><select value={formCategorie} onChange={(e) => setFormCategorie(e.target.value)} style={inputStyle}>{CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}</select></div>
-                  </div>
-                  <div style={{ marginBottom: '20px' }}><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Type de collecte *</label><select value={formTypeCollecte} onChange={(e) => setFormTypeCollecte(e.target.value)} style={inputStyle}><option value="">-- Sélectionner un type --</option><option value="fin_annee">Campagne de fin d'année 25 vs 24</option><option value="ifi">Campagne IFI 26 vs 25</option><option value="annuelle">Collecte annuelle 25 vs 24</option></select></div>
-                  {formTypeCollecte && (
-                    <>
-                      <p style={{ color: '#00d9ff', fontSize: '14px', fontWeight: '600', marginBottom: '12px' }}>📊 {formTypeCollecte === 'fin_annee' ? 'Collecte 2024 FA' : formTypeCollecte === 'ifi' ? 'Collecte IFI 2025' : 'Collecte annuelle 2024'}</p>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '20px' }}>
-                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Montant (€) *</label><input type="text" value={formCollecte2024 ? formatNumber(formCollecte2024) + ' €' : ''} onChange={(e) => setFormCollecte2024(e.target.value.replace(/[^\d]/g, ''))} placeholder="0 €" style={inputStyle} /></div>
-                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Nombre de dons *</label><input type="text" value={formDons2024 ? formatNumber(formDons2024) : ''} onChange={(e) => setFormDons2024(e.target.value.replace(/[^\d]/g, ''))} placeholder="0" style={inputStyle} /></div>
-                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Don moyen</label><div style={{ ...inputStyle, background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', color: '#00d9ff', fontWeight: '600' }}>{formCollecte2024 && formDons2024 && parseInt(formDons2024) > 0 ? formatNumber(Math.round(parseInt(formCollecte2024) / parseInt(formDons2024))) + ' €' : '-- €'}</div></div>
-                      </div>
-                      <p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', marginBottom: '12px' }}>📈 {formTypeCollecte === 'fin_annee' ? 'Collecte 2025 FA' : formTypeCollecte === 'ifi' ? 'Collecte IFI 2026' : 'Collecte annuelle 2025'}</p>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '24px' }}>
-                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Montant (€)</label><input type="text" value={formCollecte2025 ? formatNumber(formCollecte2025) + ' €' : ''} onChange={(e) => setFormCollecte2025(e.target.value.replace(/[^\d]/g, ''))} placeholder="0 €" style={inputStyle} /></div>
-                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Nombre de dons</label><input type="text" value={formDons2025 ? formatNumber(formDons2025) : ''} onChange={(e) => setFormDons2025(e.target.value.replace(/[^\d]/g, ''))} placeholder="0" style={inputStyle} /></div>
-                        <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '6px' }}>Don moyen</label><div style={{ ...inputStyle, background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', color: '#4caf50', fontWeight: '600' }}>{formCollecte2025 && formDons2025 && parseInt(formDons2025) > 0 ? formatNumber(Math.round(parseInt(formCollecte2025) / parseInt(formDons2025))) + ' €' : '-- €'}</div></div>
-                      </div>
-                    </>
-                  )}
-                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-                    <button onClick={() => setShowForm(false)} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Annuler</button>
-                    <button onClick={handleSave} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #00d9ff 0%, #0099ff 100%)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>{editingAssoc ? 'Enregistrer' : 'Créer'}</button>
-                  </div>
-                </div>
-              )}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {filteredAssociations.map(assoc => (
-                  <div key={assoc.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-                      <div>
-                        <p style={{ fontSize: '15px', fontWeight: '600', margin: '0 0 4px' }}>{assoc.nom}</p>
-                        <span style={{ background: 'rgba(0,217,255,0.1)', color: '#00d9ff', padding: '3px 8px', borderRadius: '4px', fontSize: '11px' }}>{assoc.categorie}</span>
-                      </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <p style={{ color: assoc.collecte2025 >= assoc.collecte2024 ? '#4caf50' : '#ff5252', fontSize: '20px', fontWeight: '700', margin: 0 }}>{assoc.collecte2025 >= assoc.collecte2024 ? '+' : ''}{calcEvolution(assoc.collecte2024, assoc.collecte2025)}%</p>
-                      </div>
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
-                      <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '10px' }}>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 2px' }}>2024</p>
-                        <p style={{ fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(assoc.collecte2024)}</p>
-                        <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatNumber(assoc.dons2024)} dons</p>
-                      </div>
-                      <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '10px' }}>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '10px', margin: '0 0 2px' }}>2025</p>
-                        <p style={{ fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(assoc.collecte2025)}</p>
-                        <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatNumber(assoc.dons2025)} dons</p>
-                      </div>
-                    </div>
-                    {isAdmin && <div style={{ display: 'flex', gap: '8px', marginTop: '12px', justifyContent: 'flex-end' }}>
-                      <button onClick={() => openEditForm(assoc)} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '8px 12px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>✏️ Modifier</button>
-                      <button onClick={() => setDeleteId(assoc.id)} style={{ background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '8px', padding: '8px 12px', color: '#ff5252', cursor: 'pointer', fontSize: '12px' }}>🗑️</button>
-                    </div>}
-                  </div>
-                ))}
-              </div>
+              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '24px' }}>Données collectées via "Créer mon benchmark" - classées par client</p>
 
-              {/* BASE DE DONNÉES ASSOCIATIONS FIREBASE */}
-              <div style={{ marginTop: '40px', paddingTop: '32px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                  <h3 style={{ fontSize: '18px', margin: 0 }}>🗄️ Base de données enrichie</h3>
-                  <span style={{ background: 'rgba(255,152,0,0.15)', color: '#ffb74d', padding: '4px 10px', borderRadius: '6px', fontSize: '10px', fontWeight: '600' }}>🔥 Firebase</span>
-                  <span style={{ background: 'rgba(76,175,80,0.15)', color: '#81c784', padding: '4px 10px', borderRadius: '6px', fontSize: '10px' }}>{firebaseAssociations.length} asso{firebaseAssociations.length > 1 ? 's' : ''}</span>
+              {firebaseAssosLoading ? (
+                <div style={{ textAlign: 'center', padding: '60px', color: 'rgba(255,255,255,0.5)' }}>
+                  <div style={{ width: '32px', height: '32px', border: '3px solid #00d9ff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 16px' }}></div>
+                  Chargement des clients...
                 </div>
-                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Données collectées via "Créer mon benchmark" - historique par type de campagne</p>
-
-                {firebaseAssosLoading ? (
-                  <div style={{ textAlign: 'center', padding: '40px', color: 'rgba(255,255,255,0.5)' }}>
-                    <div style={{ width: '24px', height: '24px', border: '2px solid #00d9ff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 12px' }}></div>
-                    Chargement...
-                  </div>
-                ) : firebaseAssociations.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '40px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px dashed rgba(255,255,255,0.1)' }}>
-                    <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '14px', margin: '0 0 8px' }}>Aucune donnée enrichie</p>
-                    <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '12px', margin: 0 }}>Créez un benchmark et sauvegardez-le pour enrichir la base</p>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {firebaseAssociations.map(asso => {
-                      const campagnes = asso.campagnes || {};
-                      const hasCampagnes = Object.keys(campagnes).length > 0;
-                      
-                      return (
-                        <div key={asso.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '20px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                            <div>
-                              <p style={{ fontSize: '16px', fontWeight: '600', margin: '0 0 6px' }}>{asso.nom}</p>
-                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                                <span style={{ background: 'rgba(0,217,255,0.1)', color: '#00d9ff', padding: '3px 8px', borderRadius: '4px', fontSize: '10px' }}>{asso.secteur}</span>
-                                {Object.keys(campagnes).map(type => (
-                                  <span key={type} style={{ 
-                                    background: type === 'ifi' ? 'rgba(156,39,176,0.15)' : type === 'fa' ? 'rgba(255,152,0,0.15)' : 'rgba(76,175,80,0.15)', 
-                                    color: type === 'ifi' ? '#ce93d8' : type === 'fa' ? '#ffb74d' : '#81c784', 
-                                    padding: '3px 8px', 
-                                    borderRadius: '4px', 
-                                    fontSize: '10px' 
-                                  }}>
-                                    {type === 'ifi' ? 'IFI' : type === 'fa' ? 'FA' : 'Annuelle'}
-                                  </span>
-                                ))}
-                              </div>
+              ) : firebaseAssociations.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '60px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '2px dashed rgba(255,255,255,0.1)' }}>
+                  <div style={{ fontSize: '48px', marginBottom: '16px' }}>📭</div>
+                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', margin: '0 0 8px' }}>Aucun client enregistré</p>
+                  <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '13px', margin: 0 }}>Allez dans "Créer mon benchmark" et sauvegardez pour ajouter des clients</p>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {firebaseAssociations.map(asso => {
+                    const campagnes = asso.campagnes || {};
+                    const campagneTypes = Object.keys(campagnes);
+                    
+                    return (
+                      <div key={asso.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                        {/* Header client */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+                          <div>
+                            <h3 style={{ fontSize: '18px', fontWeight: '600', margin: '0 0 8px', color: '#fff' }}>{asso.nom}</h3>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                              <span style={{ background: 'rgba(0,217,255,0.15)', color: '#00d9ff', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '500' }}>{asso.secteur}</span>
+                              <span style={{ background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.5)', padding: '4px 10px', borderRadius: '6px', fontSize: '11px' }}>
+                                {campagneTypes.length} campagne{campagneTypes.length > 1 ? 's' : ''}
+                              </span>
                             </div>
-                            <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '10px', margin: 0 }}>
-                              Màj: {new Date(asso.lastUpdate).toLocaleDateString('fr-FR')}
-                            </p>
                           </div>
-                          
-                          {hasCampagnes && (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-                              {Object.entries(campagnes).map(([type, data]) => (
-                                <div key={type} style={{ 
-                                  background: type === 'ifi' ? 'rgba(156,39,176,0.08)' : type === 'fa' ? 'rgba(255,152,0,0.08)' : 'rgba(76,175,80,0.08)', 
-                                  borderRadius: '10px', 
-                                  padding: '14px',
-                                  border: `1px solid ${type === 'ifi' ? 'rgba(156,39,176,0.2)' : type === 'fa' ? 'rgba(255,152,0,0.2)' : 'rgba(76,175,80,0.2)'}`
-                                }}>
-                                  <p style={{ 
-                                    color: type === 'ifi' ? '#ce93d8' : type === 'fa' ? '#ffb74d' : '#81c784', 
-                                    fontSize: '11px', 
-                                    fontWeight: '600', 
-                                    margin: '0 0 10px',
-                                    textTransform: 'uppercase'
-                                  }}>
-                                    {type === 'ifi' ? '🟣 Campagne IFI' : type === 'fa' ? '🟠 Campagne FA' : '🟢 Collecte annuelle'}
-                                  </p>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                                    <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px' }}>Évolution</span>
+                          <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '11px', margin: 0 }}>
+                            Màj: {new Date(asso.lastUpdate).toLocaleDateString('fr-FR')}
+                          </p>
+                        </div>
+                        
+                        {/* Campagnes du client */}
+                        {campagneTypes.length > 0 ? (
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                            {Object.entries(campagnes).map(([type, data]) => {
+                              const bgColor = type === 'ifi' ? 'rgba(156,39,176,0.1)' : type === 'fa' ? 'rgba(255,152,0,0.1)' : 'rgba(76,175,80,0.1)';
+                              const borderColor = type === 'ifi' ? 'rgba(156,39,176,0.25)' : type === 'fa' ? 'rgba(255,152,0,0.25)' : 'rgba(76,175,80,0.25)';
+                              const accentColor = type === 'ifi' ? '#ce93d8' : type === 'fa' ? '#ffb74d' : '#81c784';
+                              const emoji = type === 'ifi' ? '🟣' : type === 'fa' ? '🟠' : '🟢';
+                              const label = type === 'ifi' ? 'Campagne IFI' : type === 'fa' ? 'Campagne FA' : 'Collecte annuelle';
+                              
+                              return (
+                                <div key={type} style={{ background: bgColor, borderRadius: '12px', padding: '18px', border: `1px solid ${borderColor}` }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                                    <p style={{ color: accentColor, fontSize: '13px', fontWeight: '600', margin: 0 }}>{emoji} {label}</p>
                                     <span style={{ 
                                       color: parseFloat(data.evolution) >= 0 ? '#4caf50' : '#ff5252', 
-                                      fontSize: '18px', 
+                                      fontSize: '22px', 
                                       fontWeight: '700' 
                                     }}>
                                       {parseFloat(data.evolution) >= 0 ? '+' : ''}{data.evolution}%
                                     </span>
                                   </div>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '8px' }}>
-                                    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '6px', padding: '8px', textAlign: 'center' }}>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: '0 0 2px' }}>2024</p>
-                                      <p style={{ color: '#fff', fontSize: '12px', fontWeight: '600', margin: 0 }}>{formatMontant(data.collecte2024)}</p>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: 0 }}>{formatNumber(data.dons2024)} dons</p>
+                                  
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                    <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '12px' }}>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px', textTransform: 'uppercase' }}>2024</p>
+                                      <p style={{ color: '#fff', fontSize: '15px', fontWeight: '600', margin: '0 0 2px' }}>{formatMontant(data.collecte2024)}</p>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatNumber(data.dons2024)} dons</p>
                                     </div>
-                                    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '6px', padding: '8px', textAlign: 'center' }}>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: '0 0 2px' }}>2025</p>
-                                      <p style={{ color: '#4caf50', fontSize: '12px', fontWeight: '600', margin: 0 }}>{formatMontant(data.collecte2025)}</p>
-                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '9px', margin: 0 }}>{formatNumber(data.dons2025)} dons</p>
+                                    <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '12px' }}>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px', textTransform: 'uppercase' }}>2025</p>
+                                      <p style={{ color: '#4caf50', fontSize: '15px', fontWeight: '600', margin: '0 0 2px' }}>{formatMontant(data.collecte2025)}</p>
+                                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatNumber(data.dons2025)} dons</p>
                                     </div>
                                   </div>
                                 </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '13px', fontStyle: 'italic', margin: 0 }}>Aucune donnée de campagne</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </>
           )}
 
