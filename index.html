@@ -587,7 +587,16 @@ Règles:
                   <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(0,217,255,0.3)', textAlign: 'center' }}>
                     <div style={{ fontSize: '48px', marginBottom: '16px' }}>📷</div>
                     <h3 style={{ fontSize: '18px', marginBottom: '8px' }}>Import par image</h3>
-                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Uploadez une capture d'écran et l'IA extrait les données</p>
+                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '12px' }}>Uploadez une capture d'écran et l'IA extrait les données</p>
+                    
+                    {/* Consigne */}
+                    <div style={{ background: 'rgba(255,193,7,0.1)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left' }}>
+                      <p style={{ color: '#ffc107', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Données requises dans l'image :</p>
+                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Collecte 2024 + Nombre de dons 2024</p>
+                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 8px' }}>• Collecte 2025 + Nombre de dons 2025</p>
+                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: 0, fontStyle: 'italic' }}>💡 Nom des assos et secteur : modifiables après • Don moyen : calculé auto</p>
+                    </div>
+                    
                     {!importImagePreview ? (
                       <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
                         Choisir une image
