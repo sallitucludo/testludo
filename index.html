@@ -143,6 +143,27 @@ function App() {
   const [importError, setImportError] = useState('');
   const [importedData, setImportedData] = useState(null);
   const [importStep, setImportStep] = useState(1); // 1: upload/choix, 2: review, 3: benchmark
+
+  // Ajouter des stats states
+  const [addStatsStep, setAddStatsStep] = useState(1); // 1: choix campagne, 2: choix méthode, 3: saisie/review
+  const [addStatsCampagne, setAddStatsCampagne] = useState('');
+  const [addStatsMode, setAddStatsMode] = useState(''); // 'image' ou 'manual'
+  const [addStatsNom, setAddStatsNom] = useState('');
+  const [addStatsSecteur, setAddStatsSecteur] = useState(CATEGORIES[0]);
+  const [addStatsCollecte2024, setAddStatsCollecte2024] = useState('');
+  const [addStatsCollecte2025, setAddStatsCollecte2025] = useState('');
+  const [addStatsDons2024, setAddStatsDons2024] = useState('');
+  const [addStatsDons2025, setAddStatsDons2025] = useState('');
+  const [addStatsSaving, setAddStatsSaving] = useState(false);
+  const [addStatsShowConfirm, setAddStatsShowConfirm] = useState(false);
+  const [addStatsConfirmName, setAddStatsConfirmName] = useState('');
+  const [addStatsPendingData, setAddStatsPendingData] = useState(null);
+  const [addStatsImage, setAddStatsImage] = useState(null);
+  const [addStatsImagePreview, setAddStatsImagePreview] = useState(null);
+  const [addStatsLoading, setAddStatsLoading] = useState(false);
+  const [addStatsError, setAddStatsError] = useState('');
+  const [addStatsExtractedData, setAddStatsExtractedData] = useState(null);
+  const [addStatsTimer, setAddStatsTimer] = useState(0);
   const [importMode, setImportMode] = useState(null); // 'image' ou 'manual'
   const [nbAssos, setNbAssos] = useState(1);
   const [multiAssosData, setMultiAssosData] = useState([]);
@@ -821,7 +842,7 @@ Règles:
           <div style={{ padding: '60px 80px', maxWidth: '1400px', margin: '0 auto' }}>
             <div style={{ textAlign: 'center', marginBottom: '60px' }}>
               <h1 style={{ fontSize: '48px', fontWeight: '700', color: '#00d9ff', margin: '0 0 16px' }}>📊 ComparAsso</h1>
-              <p style={{ fontSize: '24px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)' }}>Bilan des collectes {graphFilterType === 'fin_annee' ? 'Fin d\'année 25 vs 24' : graphFilterType === 'ifi' ? 'IFI 26 vs 25' : 'Annuelles 25 vs 24'}</p>
+              <p style={{ fontSize: '24px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)' }}>Bilan des collectes {graphFilterType === 'fin_annee' ? 'Fin d\'année 25 vs 24' : graphFilterType === 'ifi' ? 'IFI 25 vs 24' : 'Annuelles 25 vs 24'}</p>
             </div>
             
             {(() => {
@@ -862,7 +883,7 @@ Règles:
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                         <div>
                           <h2 style={{ fontSize: '32px', fontWeight: '700', color: '#00d9ff', margin: '0 0 8px' }}>{selectedClient.nom}</h2>
-                          <p style={{ fontSize: '16px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', margin: 0 }}>{selectedClient.categorie} • {graphFilterType === 'fin_annee' ? 'Campagne FA 25 vs 24' : graphFilterType === 'ifi' ? 'Campagne IFI 26 vs 25' : 'Collecte annuelle 25 vs 24'}</p>
+                          <p style={{ fontSize: '16px', color: presentationLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', margin: 0 }}>{selectedClient.categorie} • {graphFilterType === 'fin_annee' ? 'Campagne FA 25 vs 24' : graphFilterType === 'ifi' ? 'Campagne IFI 25 vs 24' : 'Collecte annuelle 25 vs 24'}</p>
                         </div>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '24px' }}>
@@ -962,7 +983,7 @@ Règles:
 
       <div style={{ display: 'flex' }}>
         <nav className="desktop-nav" style={{ width: '240px', background: 'rgba(22,27,34,0.5)', borderRight: '1px solid rgba(255,255,255,0.06)', padding: '24px 16px', minHeight: 'calc(100vh - 73px)' }}>
-          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Créer mon benchmark', icon: '📸' }, { id: 'associations', label: 'Associations', icon: '🏢' }].map(item => (
+          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Créer mon benchmark', icon: '📸' }, { id: 'addstats', label: 'Ajouter des stats', icon: '➕' }, { id: 'associations', label: 'Associations', icon: '🏢' }].map(item => (
             <button key={item.id} onClick={() => { setActiveTab(item.id); if (item.id === 'associations') setFilterCategorie('all'); }} style={{ width: '100%', padding: '12px 16px', background: activeTab === item.id ? 'rgba(0,217,255,0.1)' : 'transparent', border: 'none', borderRadius: '10px', color: activeTab === item.id ? '#00d9ff' : 'rgba(255,255,255,0.6)', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px', textAlign: 'left' }}><span>{item.icon}</span>{item.label}</button>
           ))}
           <button onClick={resetData} style={{ width: '100%', padding: '12px 16px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '10px', color: '#ff5252', fontSize: '14px', cursor: 'pointer', display: isAdmin ? 'flex' : 'none', alignItems: 'center', gap: '12px', marginTop: '24px', textAlign: 'left' }}><span>🔄</span>Réinitialiser</button>
@@ -1605,6 +1626,351 @@ Règles:
             </>
           )}
 
+          {/* ONGLET AJOUTER DES STATS */}
+          {activeTab === 'addstats' && (
+            <>
+              {/* Indicateur d'étapes */}
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '32px' }}>
+                {[{ step: 1, label: 'Type campagne' }, { step: 2, label: 'Méthode' }, { step: 3, label: 'Saisie' }].map(s => (
+                  <div key={s.step} style={{ flex: 1, textAlign: 'center' }}>
+                    <div style={{ 
+                      width: '36px', height: '36px', borderRadius: '50%', 
+                      background: addStatsStep >= s.step ? 'linear-gradient(135deg, #4caf50, #8bc34a)' : 'rgba(255,255,255,0.1)', 
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', 
+                      margin: '0 auto 8px', fontSize: '14px', fontWeight: '700',
+                      color: addStatsStep >= s.step ? '#fff' : 'rgba(255,255,255,0.4)'
+                    }}>{s.step}</div>
+                    <p style={{ fontSize: '12px', color: addStatsStep >= s.step ? '#4caf50' : 'rgba(255,255,255,0.4)' }}>{s.label}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* ÉTAPE 1 : Choix du type de campagne */}
+              {addStatsStep === 1 && (
+                <div style={{ textAlign: 'center', padding: '20px' }}>
+                  <h1 style={{ fontSize: '28px', fontWeight: '700', marginBottom: '12px', color: '#fff' }}>➕ Ajouter des stats</h1>
+                  <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '16px', marginBottom: '40px' }}>Pour quelle campagne souhaitez-vous ajouter des données ?</p>
+                  
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+                    {/* Bloc FA */}
+                    <button 
+                      onClick={() => { setAddStatsCampagne('fa'); setAddStatsStep(2); }}
+                      style={{ background: 'linear-gradient(135deg, rgba(255,152,0,0.15) 0%, rgba(255,193,7,0.1) 100%)', border: '2px solid rgba(255,152,0,0.3)', borderRadius: '20px', padding: '40px 30px', cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}
+                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(255,152,0,0.2)'; }}
+                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                    >
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎄</div>
+                      <h3 style={{ color: '#ffb74d', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>Fin d'année</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Campagne FA 2025 vs 2024</p>
+                    </button>
+                    
+                    {/* Bloc IFI */}
+                    <button 
+                      onClick={() => { setAddStatsCampagne('ifi'); setAddStatsStep(2); }}
+                      style={{ background: 'linear-gradient(135deg, rgba(156,39,176,0.15) 0%, rgba(103,58,183,0.1) 100%)', border: '2px solid rgba(156,39,176,0.3)', borderRadius: '20px', padding: '40px 30px', cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}
+                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(156,39,176,0.2)'; }}
+                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                    >
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>💎</div>
+                      <h3 style={{ color: '#ce93d8', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>IFI</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Campagne IFI 2025 vs 2024</p>
+                    </button>
+                    
+                    {/* Bloc Annuelle */}
+                    <button 
+                      onClick={() => { setAddStatsCampagne('annuelle'); setAddStatsStep(2); }}
+                      style={{ background: 'linear-gradient(135deg, rgba(76,175,80,0.15) 0%, rgba(129,199,132,0.1) 100%)', border: '2px solid rgba(76,175,80,0.3)', borderRadius: '20px', padding: '40px 30px', cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}
+                      onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-8px)'; e.currentTarget.style.boxShadow = '0 20px 40px rgba(76,175,80,0.2)'; }}
+                      onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+                    >
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>📅</div>
+                      <h3 style={{ color: '#81c784', fontSize: '22px', fontWeight: '700', margin: '0 0 8px' }}>Annuelle</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Collecte annuelle 2025 vs 2024</p>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ÉTAPE 2 : Choix de la méthode */}
+              {addStatsStep === 2 && (
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
+                    <button onClick={() => { setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsImagePreview(null); setAddStatsExtractedData(null); }} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>← Retour</button>
+                    <span style={{ background: addStatsCampagne === 'fa' ? 'rgba(255,152,0,0.2)' : addStatsCampagne === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)', color: addStatsCampagne === 'fa' ? '#ffb74d' : addStatsCampagne === 'ifi' ? '#ce93d8' : '#81c784', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '600' }}>
+                      {addStatsCampagne === 'fa' ? '🎄 Fin d\'année' : addStatsCampagne === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
+                    {/* Option Image */}
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(0,217,255,0.3)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>📷</div>
+                      <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Import par image</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '16px' }}>Uploadez une capture d'écran et l'IA extrait les données</p>
+                      
+                      <div style={{ background: 'rgba(255,193,7,0.1)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left' }}>
+                        <p style={{ color: '#ffc107', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Données requises dans l'image :</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Nom du client + Secteur</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Collecte 2024 + Nombre de dons 2024</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: 0 }}>• Collecte 2025 + Nombre de dons 2025</p>
+                      </div>
+                      
+                      {!addStatsImagePreview ? (
+                        <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
+                          Choisir une image
+                          <input type="file" accept="image/*" onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              setAddStatsImage(file);
+                              const reader = new FileReader();
+                              reader.onloadend = () => setAddStatsImagePreview(reader.result);
+                              reader.readAsDataURL(file);
+                              setAddStatsMode('image');
+                            }
+                          }} style={{ display: 'none' }} />
+                        </label>
+                      ) : (
+                        <>
+                          <img src={addStatsImagePreview} alt="Preview" style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '8px', marginBottom: '16px' }} />
+                          <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                            <button onClick={() => { setAddStatsImagePreview(null); setAddStatsImage(null); setAddStatsExtractedData(null); }} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>Changer</button>
+                            <button 
+                              onClick={async () => {
+                                setAddStatsLoading(true);
+                                setAddStatsError('');
+                                setAddStatsTimer(0);
+                                const timerInterval = setInterval(() => setAddStatsTimer(t => t + 1), 1000);
+                                
+                                try {
+                                  const base64 = addStatsImagePreview.split(',')[1];
+                                  const response = await fetch('https://misty-tooth-478d.sallitucludo.workers.dev', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      image: base64,
+                                      prompt: `Analyse cette image et extrait les données pour UN SEUL client/association.
+Retourne un JSON avec: nom, secteur (parmi: Médical et secourisme, Social, Aide internationale, Enfance, Protection animale, Catholique, Autre), collecte2024, dons2024, collecte2025, dons2025.
+Format STRICT (juste le JSON, pas de markdown): {"nom":"...","secteur":"...","collecte2024":123456,"dons2024":1234,"collecte2025":234567,"dons2025":2345}`
+                                    })
+                                  });
+                                  
+                                  const result = await response.json();
+                                  clearInterval(timerInterval);
+                                  
+                                  if (result.content && result.content[0] && result.content[0].text) {
+                                    const text = result.content[0].text.trim();
+                                    const jsonMatch = text.match(/\{[\s\S]*\}/);
+                                    if (jsonMatch) {
+                                      const data = JSON.parse(jsonMatch[0]);
+                                      setAddStatsExtractedData(data);
+                                      setAddStatsNom(data.nom || '');
+                                      setAddStatsSecteur(data.secteur || CATEGORIES[0]);
+                                      setAddStatsCollecte2024(data.collecte2024?.toString() || '');
+                                      setAddStatsCollecte2025(data.collecte2025?.toString() || '');
+                                      setAddStatsDons2024(data.dons2024?.toString() || '');
+                                      setAddStatsDons2025(data.dons2025?.toString() || '');
+                                      setAddStatsStep(3);
+                                    } else {
+                                      setAddStatsError('Impossible d\'extraire les données. Essayez avec une image plus claire.');
+                                    }
+                                  }
+                                } catch (error) {
+                                  console.error('Erreur analyse:', error);
+                                  setAddStatsError('Erreur lors de l\'analyse. Réessayez.');
+                                  clearInterval(timerInterval);
+                                }
+                                setAddStatsLoading(false);
+                              }}
+                              disabled={addStatsLoading}
+                              style={{ padding: '10px 16px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: '600', cursor: 'pointer', fontSize: '12px' }}
+                            >
+                              {addStatsLoading ? `⏳ Analyse... ${addStatsTimer}s` : '🔍 Analyser'}
+                            </button>
+                          </div>
+                          {addStatsLoading && (
+                            <div style={{ marginTop: '16px', background: 'rgba(0,217,255,0.1)', borderRadius: '8px', padding: '12px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                <div style={{ width: '16px', height: '16px', border: '2px solid #00d9ff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                                <span style={{ color: '#00d9ff', fontSize: '13px' }}>L'IA analyse votre image...</span>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {addStatsError && <p style={{ color: '#ff5252', marginTop: '12px', fontSize: '12px' }}>{addStatsError}</p>}
+                    </div>
+
+                    {/* Option Manuelle */}
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</div>
+                      <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Saisie manuelle</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '24px' }}>Entrez les données directement dans le formulaire</p>
+                      
+                      <button 
+                        onClick={() => { setAddStatsMode('manual'); setAddStatsStep(3); }}
+                        style={{ padding: '14px 32px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer', fontSize: '15px' }}
+                      >
+                        Saisir manuellement
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ÉTAPE 3 : Formulaire de saisie/vérification */}
+              {addStatsStep === 3 && (
+                <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
+                    <button onClick={() => { setAddStatsStep(2); }} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', padding: '10px 16px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>← Retour</button>
+                    <span style={{ background: addStatsCampagne === 'fa' ? 'rgba(255,152,0,0.2)' : addStatsCampagne === 'ifi' ? 'rgba(156,39,176,0.2)' : 'rgba(76,175,80,0.2)', color: addStatsCampagne === 'fa' ? '#ffb74d' : addStatsCampagne === 'ifi' ? '#ce93d8' : '#81c784', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '600' }}>
+                      {addStatsCampagne === 'fa' ? '🎄 Fin d\'année' : addStatsCampagne === 'ifi' ? '💎 IFI' : '📅 Annuelle'}
+                    </span>
+                    {addStatsMode === 'image' && <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>📷 Données extraites</span>}
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '20px', padding: '32px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <h2 style={{ fontSize: '22px', marginBottom: '8px', color: '#fff' }}>{addStatsMode === 'image' ? 'Vérifiez les données' : 'Saisir les données'}</h2>
+                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '28px' }}>
+                      Campagne {addStatsCampagne === 'fa' ? 'FA' : addStatsCampagne === 'ifi' ? 'IFI' : 'Annuelle'} 2025 vs 2024
+                    </p>
+
+                    {/* Nom du client */}
+                    <div style={{ marginBottom: '20px' }}>
+                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Nom du client *</label>
+                      <input type="text" value={addStatsNom} onChange={(e) => setAddStatsNom(e.target.value)} placeholder="Ex: Fondation de France" style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', outline: 'none' }} />
+                    </div>
+
+                    {/* Secteur */}
+                    <div style={{ marginBottom: '24px' }}>
+                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px', fontWeight: '500' }}>Secteur *</label>
+                      <select value={addStatsSecteur} onChange={(e) => setAddStatsSecteur(e.target.value)} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '15px', cursor: 'pointer' }}>
+                        {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                      </select>
+                    </div>
+
+                    {/* Données 2024 */}
+                    <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📊 Données 2024</p>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                        <div>
+                          <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€) *</label>
+                          <input type="number" value={addStatsCollecte2024} onChange={(e) => setAddStatsCollecte2024(e.target.value)} placeholder="500000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label>
+                          <input type="number" value={addStatsDons2024} onChange={(e) => setAddStatsDons2024(e.target.value)} placeholder="2500" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Données 2025 */}
+                    <div style={{ background: 'rgba(76,175,80,0.05)', borderRadius: '12px', padding: '20px', marginBottom: '24px', border: '1px solid rgba(76,175,80,0.15)' }}>
+                      <p style={{ color: '#4caf50', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📈 Données 2025</p>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                        <div>
+                          <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€) *</label>
+                          <input type="number" value={addStatsCollecte2025} onChange={(e) => setAddStatsCollecte2025(e.target.value)} placeholder="550000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label>
+                          <input type="number" value={addStatsDons2025} onChange={(e) => setAddStatsDons2025(e.target.value)} placeholder="2800" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Évolution calculée */}
+                    {addStatsCollecte2024 && addStatsCollecte2025 && parseFloat(addStatsCollecte2024) > 0 && (
+                      <div style={{ background: 'rgba(0,217,255,0.1)', borderRadius: '12px', padding: '16px', marginBottom: '24px', border: '1px solid rgba(0,217,255,0.2)', textAlign: 'center' }}>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', margin: '0 0 8px' }}>Évolution calculée</p>
+                        <p style={{ color: ((parseFloat(addStatsCollecte2025) - parseFloat(addStatsCollecte2024)) / parseFloat(addStatsCollecte2024) * 100) >= 0 ? '#4caf50' : '#ff5252', fontSize: '28px', fontWeight: '700', margin: 0 }}>
+                          {((parseFloat(addStatsCollecte2025) - parseFloat(addStatsCollecte2024)) / parseFloat(addStatsCollecte2024) * 100) >= 0 ? '+' : ''}
+                          {((parseFloat(addStatsCollecte2025) - parseFloat(addStatsCollecte2024)) / parseFloat(addStatsCollecte2024) * 100).toFixed(1)}%
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Bouton enregistrer */}
+                    <button 
+                      onClick={async () => {
+                        if (!addStatsNom.trim()) { alert('Veuillez saisir le nom du client'); return; }
+                        if (!addStatsCollecte2024 || !addStatsCollecte2025) { alert('Veuillez saisir au moins les collectes 2024 et 2025'); return; }
+
+                        const nomNormalized = addStatsNom.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+                        const existingClient = firebaseAssociations.find(a => a.nomNormalized === nomNormalized || a.nom.toLowerCase() === addStatsNom.trim().toLowerCase());
+
+                        const dataToSave = {
+                          nom: addStatsNom.trim(),
+                          secteur: addStatsSecteur,
+                          campagne: addStatsCampagne,
+                          collecte2024: parseFloat(addStatsCollecte2024) || 0,
+                          collecte2025: parseFloat(addStatsCollecte2025) || 0,
+                          dons2024: parseFloat(addStatsDons2024) || 0,
+                          dons2025: parseFloat(addStatsDons2025) || 0,
+                          evolution: ((parseFloat(addStatsCollecte2025) - parseFloat(addStatsCollecte2024)) / parseFloat(addStatsCollecte2024) * 100).toFixed(1)
+                        };
+
+                        if (!existingClient) {
+                          setAddStatsPendingData(dataToSave);
+                          setAddStatsConfirmName(addStatsNom.trim());
+                          setAddStatsShowConfirm(true);
+                        } else {
+                          setAddStatsSaving(true);
+                          try {
+                            const campagneData = { collecte2024: dataToSave.collecte2024, collecte2025: dataToSave.collecte2025, dons2024: dataToSave.dons2024, dons2025: dataToSave.dons2025, evolution: dataToSave.evolution, lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                            await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
+                            alert('✅ Données mises à jour avec succès !');
+                            setAddStatsNom(''); setAddStatsCollecte2024(''); setAddStatsCollecte2025(''); setAddStatsDons2024(''); setAddStatsDons2025(''); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsImagePreview(null); setAddStatsExtractedData(null);
+                          } catch (error) { console.error('Erreur Firebase:', error); alert('Erreur lors de la sauvegarde'); }
+                          setAddStatsSaving(false);
+                        }
+                      }}
+                      disabled={addStatsSaving || !addStatsNom.trim() || !addStatsCollecte2024 || !addStatsCollecte2025}
+                      style={{ width: '100%', padding: '16px', background: (!addStatsNom.trim() || !addStatsCollecte2024 || !addStatsCollecte2025) ? 'rgba(255,255,255,0.1)' : 'linear-gradient(135deg, #4caf50, #8bc34a)', border: 'none', borderRadius: '12px', color: '#fff', fontSize: '16px', fontWeight: '600', cursor: (!addStatsNom.trim() || !addStatsCollecte2024 || !addStatsCollecte2025) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}
+                    >
+                      {addStatsSaving ? (<><div style={{ width: '20px', height: '20px', border: '2px solid #fff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>Enregistrement...</>) : (<><span>💾</span> Enregistrer dans Firebase</>)}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* POPUP CONFIRMATION NOUVEAU CLIENT */}
+              {addStatsShowConfirm && (
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
+                  <div style={{ background: '#1a1a2e', borderRadius: '20px', padding: '32px', maxWidth: '500px', width: '90%', border: '1px solid rgba(255,255,255,0.1)' }}>
+                    <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>🆕</div>
+                      <h3 style={{ color: '#fff', fontSize: '20px', margin: '0 0 8px' }}>Nouveau client détecté</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Ce client n'existe pas encore dans la base de données</p>
+                    </div>
+                    <div style={{ marginBottom: '24px' }}>
+                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginBottom: '8px' }}>Confirmez ou modifiez le nom du client :</label>
+                      <input type="text" value={addStatsConfirmName} onChange={(e) => setAddStatsConfirmName(e.target.value)} style={{ width: '100%', padding: '14px 16px', background: 'rgba(255,255,255,0.05)', border: '2px solid rgba(0,217,255,0.3)', borderRadius: '10px', color: '#fff', fontSize: '16px', outline: 'none', textAlign: 'center', fontWeight: '600' }} />
+                    </div>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                      <button onClick={() => { setAddStatsShowConfirm(false); setAddStatsPendingData(null); }} style={{ flex: 1, padding: '14px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', cursor: 'pointer' }}>Annuler</button>
+                      <button 
+                        onClick={async () => {
+                          setAddStatsSaving(true);
+                          try {
+                            const nomNormalized = addStatsConfirmName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+                            const campagneData = { collecte2024: addStatsPendingData.collecte2024, collecte2025: addStatsPendingData.collecte2025, dons2024: addStatsPendingData.dons2024, dons2025: addStatsPendingData.dons2025, evolution: addStatsPendingData.evolution, lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                            await db.collection('associations_data').add({ nom: addStatsConfirmName.trim(), nomNormalized: nomNormalized, secteur: addStatsPendingData.secteur, campagnes: { [addStatsPendingData.campagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
+                            alert('✅ Nouveau client créé avec succès !');
+                            setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsNom(''); setAddStatsCollecte2024(''); setAddStatsCollecte2025(''); setAddStatsDons2024(''); setAddStatsDons2025(''); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsImagePreview(null); setAddStatsExtractedData(null);
+                          } catch (error) { console.error('Erreur Firebase:', error); alert('Erreur lors de la création'); }
+                          setAddStatsSaving(false);
+                        }}
+                        disabled={!addStatsConfirmName.trim() || addStatsSaving}
+                        style={{ flex: 2, padding: '14px', background: 'linear-gradient(135deg, #4caf50, #8bc34a)', border: 'none', borderRadius: '10px', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                      >
+                        {addStatsSaving ? 'Création...' : '✅ Confirmer et créer'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
           {activeTab === 'associations' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -2101,7 +2467,7 @@ Règles:
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '6px' }}>Type de campagne</label>
                   <select value={graphFilterType} onChange={(e) => setGraphFilterType(e.target.value)} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', cursor: 'pointer', minWidth: '200px' }}>
                     <option value="fin_annee">Campagne de fin d'année 25 vs 24</option>
-                    <option value="ifi">Campagne IFI 26 vs 25</option>
+                    <option value="ifi">Campagne IFI 25 vs 24</option>
                     <option value="annuelle">Collecte annuelle 25 vs 24</option>
                   </select>
                 </div>
@@ -2168,7 +2534,7 @@ Règles:
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Type de collecte</label>
                   <select value={benchmarkType} onChange={(e) => setBenchmarkType(e.target.value)} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="fin_annee">FA 25 vs 24</option>
-                    <option value="ifi">IFI 26 vs 25</option>
+                    <option value="ifi">IFI 25 vs 24</option>
                     <option value="annuelle">Annuelle 25 vs 24</option>
                   </select>
                 </div>
@@ -2310,7 +2676,7 @@ Règles:
                   <>
                     <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1) 0%, rgba(0,153,255,0.05) 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
                       <p style={{ color: '#fff', fontSize: '16px', margin: 0 }}>
-                        <strong style={{ color: '#00d9ff' }}>{selectedAssoc.nom}</strong> • {selectedAssoc.categorie} • {benchmarkType === 'fin_annee' ? 'Campagne FA 25 vs 24' : benchmarkType === 'ifi' ? 'Campagne IFI 26 vs 25' : 'Collecte annuelle 25 vs 24'}
+                        <strong style={{ color: '#00d9ff' }}>{selectedAssoc.nom}</strong> • {selectedAssoc.categorie} • {benchmarkType === 'fin_annee' ? 'Campagne FA 25 vs 24' : benchmarkType === 'ifi' ? 'Campagne IFI 25 vs 24' : 'Collecte annuelle 25 vs 24'}
                       </p>
                       <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: '8px 0 0' }}>
                         Votre évolution : <strong style={{ color: evolCollecte >= 0 ? '#4caf50' : '#ff5252' }}>{evolCollecte >= 0 ? '+' : ''}{evolCollecte.toFixed(1)}%</strong> sur le montant collecté • <strong style={{ color: evolDonMoyen >= 0 ? '#4caf50' : '#ff5252' }}>{evolDonMoyen >= 0 ? '+' : ''}{evolDonMoyen.toFixed(1)}%</strong> sur le don moyen
@@ -2447,7 +2813,7 @@ Règles:
                   <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginBottom: '4px' }}>Type de campagne</label>
                   <select value={projectionType} onChange={(e) => { setProjectionType(e.target.value); setProjectionLaunched(false); }} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', cursor: 'pointer', width: '100%' }}>
                     <option value="fin_annee">FA 25 vs 24</option>
-                    <option value="ifi">IFI 26 vs 25</option>
+                    <option value="ifi">IFI 25 vs 24</option>
                     <option value="annuelle">Annuelle 25 vs 24</option>
                   </select>
                 </div>
