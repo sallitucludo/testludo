@@ -107,6 +107,18 @@ function App() {
   const [presentationMode, setPresentationMode] = useState(false);
   const [presentationLight, setPresentationLight] = useState(false);
   const [presentationClient, setPresentationClient] = useState('');
+  
+  // Import Benchmark states
+  const [importImage, setImportImage] = useState(null);
+  const [importImagePreview, setImportImagePreview] = useState(null);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState('');
+  const [importedData, setImportedData] = useState(null);
+  const [importStep, setImportStep] = useState(1); // 1: upload/choix, 2: review, 3: benchmark
+  const [importMode, setImportMode] = useState(null); // 'image' ou 'manual'
+  const [nbAssos, setNbAssos] = useState(1);
+  const [multiAssosData, setMultiAssosData] = useState([]);
+  
   const [formNom, setFormNom] = useState('');
   const [formCategorie, setFormCategorie] = useState(CATEGORIES[0]);
   const [formTypeCollecte, setFormTypeCollecte] = useState('');
@@ -124,6 +136,110 @@ function App() {
       localStorage.removeItem('benchmark_associations');
       setAssociations(INITIAL_ASSOCIATIONS);
     }
+  };
+
+  // Fonction d'analyse d'image avec Claude Vision
+  const analyzeImage = async () => {
+    if (!importImage) return;
+    setImportLoading(true);
+    setImportError('');
+    
+    try {
+      const response = await fetch('https://misty-tooth-478d.sallitucludo.workers.dev', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                source: { type: 'base64', media_type: importImage.type, data: importImage.base64 }
+              },
+              {
+                type: 'text',
+                text: `Analyse ce tableau de données de collecte/fundraising. Extrais les informations suivantes au format JSON strict (sans markdown, sans backticks, juste le JSON) :
+{
+  "nom": "nom de l'association si visible",
+  "categorie": "catégorie si visible (Médical, Social, Enfance, Catholique, Aide internationale, Animaux, Environnement, Culture, Education, Recherche)",
+  "collecte2024": nombre (montant collecté année précédente en euros, sans espaces ni symboles),
+  "collecte2025": nombre (montant collecté année en cours en euros),
+  "dons2024": nombre (nombre de dons année précédente),
+  "dons2025": nombre (nombre de dons année en cours),
+  "donMoyen2024": nombre (don moyen année précédente si visible),
+  "donMoyen2025": nombre (don moyen année en cours si visible)
+}
+Si une valeur n'est pas visible, mets null. Adapte les noms de champs selon ce que tu vois (ex: si c'est 2023 vs 2024, utilise quand même collecte2024/collecte2025). Réponds UNIQUEMENT avec le JSON, rien d'autre.`
+              }
+            ]
+          }]
+        })
+      });
+      
+      const data = await response.json();
+      const text = data.content?.[0]?.text || '';
+      
+      // Parse le JSON
+      const cleanJson = text.replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(cleanJson);
+      
+      setImportedData({
+        nom: parsed.nom || 'Mon association',
+        categorie: parsed.categorie || 'Social',
+        collecte2024: parsed.collecte2024 || 0,
+        collecte2025: parsed.collecte2025 || 0,
+        dons2024: parsed.dons2024 || 0,
+        dons2025: parsed.dons2025 || 0
+      });
+      setImportMode('image');
+      setImportStep(2);
+    } catch (err) {
+      console.error(err);
+      setImportError('Erreur lors de l\'analyse. Vérifiez l\'image ou saisissez les données manuellement.');
+    }
+    setImportLoading(false);
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const base64 = event.target.result.split(',')[1];
+      setImportImage({ base64, type: file.type });
+      setImportImagePreview(event.target.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const resetImport = () => {
+    setImportImage(null);
+    setImportImagePreview(null);
+    setImportedData(null);
+    setImportStep(1);
+    setImportError('');
+    setImportMode(null);
+    setNbAssos(1);
+    setMultiAssosData([]);
+  };
+
+  const initManualAssos = (count) => {
+    const assos = [];
+    for (let i = 0; i < count; i++) {
+      assos.push({ id: i, nom: '', collecte2024: '', collecte2025: '', dons2024: '', dons2025: '' });
+    }
+    setMultiAssosData(assos);
+    setImportMode('manual');
+    setImportStep(2);
+  };
+
+  const updateAssoData = (index, field, value) => {
+    const updated = [...multiAssosData];
+    updated[index] = { ...updated[index], [field]: value };
+    setMultiAssosData(updated);
   };
 
   const handleLogin = () => {
@@ -353,7 +469,7 @@ function App() {
 
       {/* Navigation Mobile */}
       <div className="mobile-nav" style={{ display: 'none', background: 'rgba(22,27,34,0.5)', padding: '8px', gap: '4px', overflowX: 'auto', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        {[{ id: 'graphiques', label: 'Dashboard', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Position', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'associations', label: 'Assos', icon: '🏢' }].map(item => (
+        {[{ id: 'graphiques', label: 'Dashboard', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Position', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Import', icon: '📸' }, { id: 'associations', label: 'Assos', icon: '🏢' }].map(item => (
           <button key={item.id} onClick={() => { setActiveTab(item.id); if (item.id === 'associations') setFilterCategorie('all'); }} style={{ padding: '8px 12px', background: activeTab === item.id ? 'rgba(0,217,255,0.15)' : 'transparent', border: 'none', borderRadius: '8px', color: activeTab === item.id ? '#00d9ff' : 'rgba(255,255,255,0.6)', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '6px' }}><span>{item.icon}</span>{item.label}</button>
         ))}
         {isAdmin && <button onClick={resetData} style={{ padding: '8px 12px', background: 'rgba(255,82,82,0.1)', border: 'none', borderRadius: '8px', color: '#ff5252', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}>🔄</button>}
@@ -361,7 +477,7 @@ function App() {
 
       <div style={{ display: 'flex' }}>
         <nav className="desktop-nav" style={{ width: '240px', background: 'rgba(22,27,34,0.5)', borderRight: '1px solid rgba(255,255,255,0.06)', padding: '24px 16px', minHeight: 'calc(100vh - 73px)' }}>
-          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'associations', label: 'Associations', icon: '🏢' }].map(item => (
+          {[{ id: 'graphiques', label: 'Tableau de bord', icon: '📈' }, { id: 'comparatifs', label: 'Comparatifs', icon: '⚖️' }, { id: 'benchmark', label: 'Mon positionnement', icon: '🎯' }, { id: 'projections', label: 'Projections', icon: '🔮' }, { id: 'import', label: 'Import Benchmark', icon: '📸' }, { id: 'associations', label: 'Associations', icon: '🏢' }].map(item => (
             <button key={item.id} onClick={() => { setActiveTab(item.id); if (item.id === 'associations') setFilterCategorie('all'); }} style={{ width: '100%', padding: '12px 16px', background: activeTab === item.id ? 'rgba(0,217,255,0.1)' : 'transparent', border: 'none', borderRadius: '10px', color: activeTab === item.id ? '#00d9ff' : 'rgba(255,255,255,0.6)', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px', textAlign: 'left' }}><span>{item.icon}</span>{item.label}</button>
           ))}
           <button onClick={resetData} style={{ width: '100%', padding: '12px 16px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '10px', color: '#ff5252', fontSize: '14px', cursor: 'pointer', display: isAdmin ? 'flex' : 'none', alignItems: 'center', gap: '12px', marginTop: '24px', textAlign: 'left' }}><span>🔄</span>Réinitialiser</button>
@@ -374,6 +490,278 @@ function App() {
               {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
             </select>
           </div>
+
+          {activeTab === 'import' && (
+            <>
+              <h2 style={{ fontSize: '24px', marginBottom: '8px' }}>📸 Import Benchmark</h2>
+              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '24px' }}>Importez vos données et générez un benchmark automatiquement</p>
+              
+              {/* ÉTAPES */}
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '32px' }}>
+                {[{ step: 1, label: 'Choix méthode' }, { step: 2, label: 'Saisie données' }, { step: 3, label: 'Benchmark' }].map(s => (
+                  <div key={s.step} style={{ flex: 1, textAlign: 'center' }}>
+                    <div style={{ 
+                      width: '36px', height: '36px', borderRadius: '50%', 
+                      background: importStep >= s.step ? 'linear-gradient(135deg, #00d9ff, #0099ff)' : 'rgba(255,255,255,0.1)', 
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', 
+                      margin: '0 auto 8px', fontSize: '14px', fontWeight: '700',
+                      color: importStep >= s.step ? '#fff' : 'rgba(255,255,255,0.4)'
+                    }}>{s.step}</div>
+                    <p style={{ fontSize: '12px', color: importStep >= s.step ? '#00d9ff' : 'rgba(255,255,255,0.4)' }}>{s.label}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* ÉTAPE 1 : CHOIX MÉTHODE */}
+              {importStep === 1 && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+                  {/* Option Image */}
+                  <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(0,217,255,0.3)', textAlign: 'center' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '16px' }}>📷</div>
+                    <h3 style={{ fontSize: '18px', marginBottom: '8px' }}>Import par image</h3>
+                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Uploadez une capture d'écran et l'IA extrait les données</p>
+                    {!importImagePreview ? (
+                      <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
+                        Choisir une image
+                        <input type="file" accept="image/*" onChange={(e) => { handleImageUpload(e); setImportMode('image'); }} style={{ display: 'none' }} />
+                      </label>
+                    ) : (
+                      <>
+                        <img src={importImagePreview} alt="Preview" style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '8px', marginBottom: '16px' }} />
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                          <button onClick={resetImport} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>Changer</button>
+                          <button onClick={analyzeImage} disabled={importLoading} style={{ padding: '10px 16px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: '600', cursor: 'pointer', fontSize: '12px' }}>
+                            {importLoading ? '⏳ Analyse...' : '🔍 Analyser'}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                    {importError && <p style={{ color: '#ff5252', marginTop: '12px', fontSize: '12px' }}>{importError}</p>}
+                  </div>
+
+                  {/* Option Manuelle */}
+                  <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'center' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</div>
+                    <h3 style={{ fontSize: '18px', marginBottom: '8px' }}>Saisie manuelle</h3>
+                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Entrez vos données directement</p>
+                    
+                    <div style={{ marginBottom: '16px' }}>
+                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '8px' }}>Combien d'associations ?</label>
+                      <select value={nbAssos} onChange={(e) => setNbAssos(parseInt(e.target.value))} style={{ padding: '12px 20px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', color: '#fff', fontSize: '16px', cursor: 'pointer', width: '100px' }}>
+                        {[...Array(20)].map((_, i) => <option key={i+1} value={i+1}>{i+1}</option>)}
+                      </select>
+                    </div>
+                    
+                    <button onClick={() => initManualAssos(nbAssos)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
+                      Continuer avec {nbAssos} asso{nbAssos > 1 ? 's' : ''}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ÉTAPE 2 : SAISIE DONNÉES (mode image) */}
+              {importStep === 2 && importMode === 'image' && importedData && (
+                <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <h3 style={{ fontSize: '16px', marginBottom: '20px', color: '#4caf50' }}>✅ Données extraites - Vérifiez et corrigez si nécessaire</h3>
+                  
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                    <div>
+                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '6px' }}>Nom de l'association</label>
+                      <input type="text" value={importedData.nom} onChange={(e) => setImportedData({...importedData, nom: e.target.value})} style={{ width: '100%', padding: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                    <div>
+                      <label style={{ display: 'block', color: '#00d9ff', fontSize: '12px', marginBottom: '6px' }}>Collecte 2024 (€)</label>
+                      <input type="text" value={importedData.collecte2024 ? formatNumber(importedData.collecte2024) : ''} onChange={(e) => setImportedData({...importedData, collecte2024: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', color: '#00d9ff', fontSize: '12px', marginBottom: '6px' }}>Dons 2024</label>
+                      <input type="text" value={importedData.dons2024 ? formatNumber(importedData.dons2024) : ''} onChange={(e) => setImportedData({...importedData, dons2024: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', color: '#4caf50', fontSize: '12px', marginBottom: '6px' }}>Collecte 2025 (€)</label>
+                      <input type="text" value={importedData.collecte2025 ? formatNumber(importedData.collecte2025) : ''} onChange={(e) => setImportedData({...importedData, collecte2025: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', color: '#4caf50', fontSize: '12px', marginBottom: '6px' }}>Dons 2025</label>
+                      <input type="text" value={importedData.dons2025 ? formatNumber(importedData.dons2025) : ''} onChange={(e) => setImportedData({...importedData, dons2025: parseInt(e.target.value.replace(/[^\d]/g, '')) || 0})} style={{ width: '100%', padding: '12px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                    <button onClick={resetImport} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Recommencer</button>
+                    <button onClick={() => setImportStep(3)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>Générer le benchmark →</button>
+                  </div>
+                </div>
+              )}
+
+              {/* ÉTAPE 2 : SAISIE DONNÉES (mode manuel multi-assos) */}
+              {importStep === 2 && importMode === 'manual' && (
+                <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <h3 style={{ fontSize: '16px', marginBottom: '20px' }}>📝 Saisissez les données de vos {multiAssosData.length} association{multiAssosData.length > 1 ? 's' : ''}</h3>
+                  
+                  {multiAssosData.map((asso, index) => (
+                    <div key={asso.id} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                        <span style={{ background: 'linear-gradient(135deg, #00d9ff, #0099ff)', width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: '700' }}>{index + 1}</span>
+                        <input 
+                          type="text" 
+                          placeholder="Nom de l'association" 
+                          value={asso.nom} 
+                          onChange={(e) => updateAssoData(index, 'nom', e.target.value)}
+                          style={{ flex: 1, padding: '10px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '14px', fontWeight: '500' }} 
+                        />
+                      </div>
+                      
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px' }}>
+                        <div>
+                          <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024 (€)</label>
+                          <input type="text" placeholder="0" value={asso.collecte2024} onChange={(e) => updateAssoData(index, 'collecte2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Dons 2024</label>
+                          <input type="text" placeholder="0" value={asso.dons2024} onChange={(e) => updateAssoData(index, 'dons2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Collecte 2025 (€)</label>
+                          <input type="text" placeholder="0" value={asso.collecte2025} onChange={(e) => updateAssoData(index, 'collecte2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Dons 2025</label>
+                          <input type="text" placeholder="0" value={asso.dons2025} onChange={(e) => updateAssoData(index, 'dons2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                    <button onClick={resetImport} style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}>Recommencer</button>
+                    <button onClick={() => setImportStep(3)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>Générer le benchmark →</button>
+                  </div>
+                </div>
+              )}
+
+              {/* ÉTAPE 3 : BENCHMARK (mode image - 1 asso) */}
+              {importStep === 3 && importMode === 'image' && importedData && (
+                <>
+                  <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1), rgba(0,153,255,0.05))', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
+                    <h3 style={{ fontSize: '20px', margin: '0 0 16px' }}>📊 {importedData.nom || 'Votre association'}</h3>
+                  </div>
+
+                  {(() => {
+                    const evolCollecte = importedData.collecte2024 > 0 ? ((importedData.collecte2025 - importedData.collecte2024) / importedData.collecte2024 * 100) : 0;
+                    const evolDons = importedData.dons2024 > 0 ? ((importedData.dons2025 - importedData.dons2024) / importedData.dons2024 * 100) : 0;
+                    const dm2024 = importedData.dons2024 > 0 ? importedData.collecte2024 / importedData.dons2024 : 0;
+                    const dm2025 = importedData.dons2025 > 0 ? importedData.collecte2025 / importedData.dons2025 : 0;
+                    const evolDm = dm2024 > 0 ? ((dm2025 - dm2024) / dm2024 * 100) : 0;
+
+                    return (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+                        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                            <div style={{ width: '48px', height: '48px', background: 'rgba(0,217,255,0.15)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>💰</div>
+                            <div>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 2px' }}>ÉVOLUTION COLLECTE</p>
+                              <p style={{ color: evolCollecte >= 0 ? '#4caf50' : '#ff5252', fontSize: '28px', fontWeight: '700', margin: 0 }}>{evolCollecte >= 0 ? '+' : ''}{evolCollecte.toFixed(1)}%</p>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
+                            <div style={{ textAlign: 'center' }}><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>2024</p><p style={{ color: '#00d9ff', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(importedData.collecte2024)}</p></div>
+                            <div style={{ color: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center' }}>→</div>
+                            <div style={{ textAlign: 'center' }}><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>2025</p><p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatMontant(importedData.collecte2025)}</p></div>
+                          </div>
+                        </div>
+
+                        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                            <div style={{ width: '48px', height: '48px', background: 'rgba(255,193,7,0.15)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>🎁</div>
+                            <div>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 2px' }}>ÉVOLUTION NOMBRE DE DONS</p>
+                              <p style={{ color: evolDons >= 0 ? '#4caf50' : '#ff5252', fontSize: '28px', fontWeight: '700', margin: 0 }}>{evolDons >= 0 ? '+' : ''}{evolDons.toFixed(1)}%</p>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
+                            <div style={{ textAlign: 'center' }}><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>2024</p><p style={{ color: '#ffc107', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatNumber(importedData.dons2024)} dons</p></div>
+                            <div style={{ color: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center' }}>→</div>
+                            <div style={{ textAlign: 'center' }}><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>2025</p><p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{formatNumber(importedData.dons2025)} dons</p></div>
+                          </div>
+                        </div>
+
+                        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                            <div style={{ width: '48px', height: '48px', background: 'rgba(186,104,200,0.15)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>📈</div>
+                            <div>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '0 0 2px' }}>ÉVOLUTION DON MOYEN</p>
+                              <p style={{ color: evolDm >= 0 ? '#4caf50' : '#ff5252', fontSize: '28px', fontWeight: '700', margin: 0 }}>{evolDm >= 0 ? '+' : ''}{evolDm.toFixed(1)}%</p>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
+                            <div style={{ textAlign: 'center' }}><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>2024</p><p style={{ color: '#ba68c8', fontSize: '14px', fontWeight: '600', margin: 0 }}>{Math.round(dm2024)} €</p></div>
+                            <div style={{ color: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center' }}>→</div>
+                            <div style={{ textAlign: 'center' }}><p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: '0 0 4px' }}>2025</p><p style={{ color: '#4caf50', fontSize: '14px', fontWeight: '600', margin: 0 }}>{Math.round(dm2025)} €</p></div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <button onClick={resetImport} style={{ padding: '14px 28px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '10px', color: '#fff', cursor: 'pointer' }}>🔄 Nouvelle analyse</button>
+                </>
+              )}
+
+              {/* ÉTAPE 3 : BENCHMARK (mode manuel - multi assos) */}
+              {importStep === 3 && importMode === 'manual' && (
+                <>
+                  <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1), rgba(0,153,255,0.05))', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
+                    <h3 style={{ fontSize: '20px', margin: 0 }}>📊 Benchmark de {multiAssosData.length} association{multiAssosData.length > 1 ? 's' : ''}</h3>
+                  </div>
+
+                  {multiAssosData.map((asso, index) => {
+                    const c2024 = parseInt(asso.collecte2024) || 0;
+                    const c2025 = parseInt(asso.collecte2025) || 0;
+                    const d2024 = parseInt(asso.dons2024) || 0;
+                    const d2025 = parseInt(asso.dons2025) || 0;
+                    const evolCollecte = c2024 > 0 ? ((c2025 - c2024) / c2024 * 100) : 0;
+                    const evolDons = d2024 > 0 ? ((d2025 - d2024) / d2024 * 100) : 0;
+                    const dm2024 = d2024 > 0 ? c2024 / d2024 : 0;
+                    const dm2025 = d2025 > 0 ? c2025 / d2025 : 0;
+                    const evolDm = dm2024 > 0 ? ((dm2025 - dm2024) / dm2024 * 100) : 0;
+
+                    return (
+                      <div key={asso.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '20px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                          <span style={{ background: 'linear-gradient(135deg, #00d9ff, #0099ff)', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: '700' }}>{index + 1}</span>
+                          <h4 style={{ fontSize: '18px', margin: 0 }}>{asso.nom || `Association ${index + 1}`}</h4>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+                          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+                            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', margin: '0 0 4px' }}>💰 COLLECTE</p>
+                            <p style={{ color: evolCollecte >= 0 ? '#4caf50' : '#ff5252', fontSize: '24px', fontWeight: '700', margin: '0 0 8px' }}>{evolCollecte >= 0 ? '+' : ''}{evolCollecte.toFixed(1)}%</p>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatMontant(c2024)} → {formatMontant(c2025)}</p>
+                          </div>
+                          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+                            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', margin: '0 0 4px' }}>🎁 NB DONS</p>
+                            <p style={{ color: evolDons >= 0 ? '#4caf50' : '#ff5252', fontSize: '24px', fontWeight: '700', margin: '0 0 8px' }}>{evolDons >= 0 ? '+' : ''}{evolDons.toFixed(1)}%</p>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{formatNumber(d2024)} → {formatNumber(d2025)}</p>
+                          </div>
+                          <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+                            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', margin: '0 0 4px' }}>📈 DON MOYEN</p>
+                            <p style={{ color: evolDm >= 0 ? '#4caf50' : '#ff5252', fontSize: '24px', fontWeight: '700', margin: '0 0 8px' }}>{evolDm >= 0 ? '+' : ''}{evolDm.toFixed(1)}%</p>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: 0 }}>{Math.round(dm2024)} € → {Math.round(dm2025)} €</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <button onClick={resetImport} style={{ padding: '14px 28px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '10px', color: '#fff', cursor: 'pointer' }}>🔄 Nouvelle analyse</button>
+                </>
+              )}
+            </>
+          )}
 
           {activeTab === 'associations' && (
             <>
