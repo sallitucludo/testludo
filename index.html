@@ -107,6 +107,20 @@ const formatMontantShort = (montant) => {
 const formatNumber = (num) => new Intl.NumberFormat('fr-FR').format(num);
 const calcEvolution = (ancien, nouveau) => { if (ancien === 0) return 0; return ((nouveau - ancien) / ancien * 100).toFixed(1); };
 
+// Fonction pour bloquer les lettres dans les inputs numériques
+const onlyNumbers = (e) => {
+  // Autorise: backspace, delete, tab, escape, enter, flèches, home, end
+  if ([8, 9, 27, 13, 46, 35, 36, 37, 38, 39, 40].includes(e.keyCode) ||
+      // Autorise: Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
+      (e.keyCode >= 65 && e.keyCode <= 90 && (e.ctrlKey || e.metaKey))) {
+    return;
+  }
+  // Bloque si ce n'est pas un chiffre
+  if ((e.shiftKey || (e.keyCode < 48 || e.keyCode > 57)) && (e.keyCode < 96 || e.keyCode > 105)) {
+    e.preventDefault();
+  }
+};
+
 function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [email, setEmail] = useState('');
@@ -1730,19 +1744,19 @@ Règles:
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
                         <div>
                           <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024</label>
-                          <input type="text" placeholder="0 €" value={asso.collecte2024 ? formatNumber(asso.collecte2024) + ' €' : ''} onChange={(e) => updateAssoData(index, 'collecte2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2024 ? formatNumber(asso.collecte2024) + ' €' : ''} onChange={(e) => updateAssoData(index, 'collecte2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                         <div>
                           <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Nb dons 2024</label>
-                          <input type="text" placeholder="0" value={asso.dons2024 ? formatNumber(asso.dons2024) : ''} onChange={(e) => updateAssoData(index, 'dons2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0" value={asso.dons2024 ? formatNumber(asso.dons2024) : ''} onChange={(e) => updateAssoData(index, 'dons2024', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                         <div>
                           <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Collecte 2025</label>
-                          <input type="text" placeholder="0 €" value={asso.collecte2025 ? formatNumber(asso.collecte2025) + ' €' : ''} onChange={(e) => updateAssoData(index, 'collecte2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2025 ? formatNumber(asso.collecte2025) + ' €' : ''} onChange={(e) => updateAssoData(index, 'collecte2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                         <div>
                           <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Nb dons 2025</label>
-                          <input type="text" placeholder="0" value={asso.dons2025 ? formatNumber(asso.dons2025) : ''} onChange={(e) => updateAssoData(index, 'dons2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                          <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0" value={asso.dons2025 ? formatNumber(asso.dons2025) : ''} onChange={(e) => updateAssoData(index, 'dons2025', e.target.value.replace(/[^\d]/g, ''))} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                         </div>
                       </div>
                     </div>
@@ -2537,12 +2551,12 @@ Règles:
                             <p style={{ color: '#4caf50', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📈 Données 2025</p>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                               <div>
-                                <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€) *</label>
-                                <input type="number" value={addStatsMultiData[0]?.collecte2025 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2025: e.target.value}])} placeholder="550000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                                <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte *</label>
+                                <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.collecte2025 ? formatNumber(addStatsMultiData[0].collecte2025) + ' €' : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2025: e.target.value.replace(/[^\d]/g, '')}])} placeholder="550 000 €" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                               </div>
                               <div>
                                 <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label>
-                                <input type="number" value={addStatsMultiData[0]?.dons2025 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2025: e.target.value}])} placeholder="2800" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                                <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.dons2025 ? formatNumber(addStatsMultiData[0].dons2025) : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2025: e.target.value.replace(/[^\d]/g, '')}])} placeholder="2 800" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                               </div>
                             </div>
                           </div>
@@ -2550,8 +2564,8 @@ Règles:
                             <div style={{ background: 'rgba(0,217,255,0.05)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(0,217,255,0.15)' }}>
                               <p style={{ color: '#00d9ff', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📊 Données 2024</p>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€)</label><input type="number" value={addStatsMultiData[0]?.collecte2024 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2024: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="number" value={addStatsMultiData[0]?.dons2024 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2024: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.collecte2024 ? formatNumber(addStatsMultiData[0].collecte2024) + ' €' : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2024: e.target.value.replace(/[^\d]/g, '')}])} placeholder="500 000 €" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.dons2024 ? formatNumber(addStatsMultiData[0].dons2024) : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2024: e.target.value.replace(/[^\d]/g, '')}])} placeholder="2 500" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
                               </div>
                             </div>
                           )}
@@ -2559,8 +2573,8 @@ Règles:
                             <div style={{ background: 'rgba(255,193,7,0.05)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(255,193,7,0.15)' }}>
                               <p style={{ color: '#ffc107', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📁 Données 2023</p>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€)</label><input type="number" value={addStatsMultiData[0]?.collecte2023 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2023: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="number" value={addStatsMultiData[0]?.dons2023 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2023: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.collecte2023 ? formatNumber(addStatsMultiData[0].collecte2023) + ' €' : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2023: e.target.value.replace(/[^\d]/g, '')}])} placeholder="480 000 €" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.dons2023 ? formatNumber(addStatsMultiData[0].dons2023) : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2023: e.target.value.replace(/[^\d]/g, '')}])} placeholder="2 300" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
                               </div>
                             </div>
                           )}
@@ -2568,8 +2582,8 @@ Règles:
                             <div style={{ background: 'rgba(156,39,176,0.05)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(156,39,176,0.15)' }}>
                               <p style={{ color: '#ce93d8', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📂 Données 2022</p>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€)</label><input type="number" value={addStatsMultiData[0]?.collecte2022 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2022: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(156,39,176,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="number" value={addStatsMultiData[0]?.dons2022 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2022: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(156,39,176,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.collecte2022 ? formatNumber(addStatsMultiData[0].collecte2022) + ' €' : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2022: e.target.value.replace(/[^\d]/g, '')}])} placeholder="450 000 €" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(156,39,176,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.dons2022 ? formatNumber(addStatsMultiData[0].dons2022) : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2022: e.target.value.replace(/[^\d]/g, '')}])} placeholder="2 200" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(156,39,176,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
                               </div>
                             </div>
                           )}
@@ -2577,8 +2591,8 @@ Règles:
                             <div style={{ background: 'rgba(0,217,255,0.05)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(0,217,255,0.15)' }}>
                               <p style={{ color: '#00d9ff', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📂 Données 2021</p>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€)</label><input type="number" value={addStatsMultiData[0]?.collecte2021 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2021: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="number" value={addStatsMultiData[0]?.dons2021 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2021: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.collecte2021 ? formatNumber(addStatsMultiData[0].collecte2021) + ' €' : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2021: e.target.value.replace(/[^\d]/g, '')}])} placeholder="420 000 €" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.dons2021 ? formatNumber(addStatsMultiData[0].dons2021) : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2021: e.target.value.replace(/[^\d]/g, '')}])} placeholder="2 100" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
                               </div>
                             </div>
                           )}
@@ -2586,8 +2600,8 @@ Règles:
                             <div style={{ background: 'rgba(255,82,82,0.05)', borderRadius: '12px', padding: '20px', marginBottom: '16px', border: '1px solid rgba(255,82,82,0.15)' }}>
                               <p style={{ color: '#ff5252', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📂 Données 2020</p>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€)</label><input type="number" value={addStatsMultiData[0]?.collecte2020 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2020: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
-                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="number" value={addStatsMultiData[0]?.dons2020 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2020: e.target.value}])} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.collecte2020 ? formatNumber(addStatsMultiData[0].collecte2020) + ' €' : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2020: e.target.value.replace(/[^\d]/g, '')}])} placeholder="400 000 €" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
+                                <div><label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label><input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.dons2020 ? formatNumber(addStatsMultiData[0].dons2020) : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2020: e.target.value.replace(/[^\d]/g, '')}])} placeholder="2 000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,82,82,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px' }} /></div>
                               </div>
                             </div>
                           )}
@@ -2601,12 +2615,12 @@ Règles:
                             <p style={{ color: '#00d9ff', fontSize: '12px', fontWeight: '600', marginBottom: '16px', textTransform: 'uppercase' }}>📊 Données 2024</p>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                               <div>
-                                <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte (€) *</label>
-                                <input type="number" value={addStatsMultiData[0]?.collecte2024 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2024: e.target.value}])} placeholder="500000" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                                <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Collecte *</label>
+                                <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.collecte2024 ? formatNumber(addStatsMultiData[0].collecte2024) + ' €' : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], collecte2024: e.target.value.replace(/[^\d]/g, '')}])} placeholder="500 000 €" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                               </div>
                               <div>
                                 <label style={{ display: 'block', color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginBottom: '6px' }}>Nombre de dons</label>
-                                <input type="number" value={addStatsMultiData[0]?.dons2024 || ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2024: e.target.value}])} placeholder="2500" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
+                                <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} value={addStatsMultiData[0]?.dons2024 ? formatNumber(addStatsMultiData[0].dons2024) : ''} onChange={(e) => setAddStatsMultiData([{...addStatsMultiData[0], dons2024: e.target.value.replace(/[^\d]/g, '')}])} placeholder="2 500" style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(0,217,255,0.2)', borderRadius: '8px', color: '#fff', fontSize: '14px', outline: 'none' }} />
                               </div>
                             </div>
                           </div>
@@ -2887,19 +2901,19 @@ Règles:
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
                             <div>
                               <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Collecte 2024 *</label>
-                              <input type="number" placeholder="0" value={asso.collecte2024} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2024 = e.target.value; setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2024 ? formatNumber(asso.collecte2024) + ' €' : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2024 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                             </div>
                             <div>
                               <label style={{ display: 'block', color: '#00d9ff', fontSize: '11px', marginBottom: '4px' }}>Dons 2024</label>
-                              <input type="number" placeholder="0" value={asso.dons2024} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].dons2024 = e.target.value; setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0" value={asso.dons2024 ? formatNumber(asso.dons2024) : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].dons2024 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                             </div>
                             <div>
                               <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Collecte 2025 *</label>
-                              <input type="number" placeholder="0" value={asso.collecte2025} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2025 = e.target.value; setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0 €" value={asso.collecte2025 ? formatNumber(asso.collecte2025) + ' €' : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].collecte2025 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                             </div>
                             <div>
                               <label style={{ display: 'block', color: '#4caf50', fontSize: '11px', marginBottom: '4px' }}>Dons 2025</label>
-                              <input type="number" placeholder="0" value={asso.dons2025} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].dons2025 = e.target.value; setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
+                              <input type="text" inputMode="numeric" pattern="[0-9]*" onKeyDown={onlyNumbers} placeholder="0" value={asso.dons2025 ? formatNumber(asso.dons2025) : ''} onChange={(e) => { const newData = [...addStatsMultiData]; newData[index].dons2025 = e.target.value.replace(/[^\d]/g, ''); setAddStatsMultiData(newData); }} style={{ width: '100%', padding: '10px', background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.3)', borderRadius: '6px', color: '#fff', fontSize: '13px' }} />
                             </div>
                           </div>
                         </div>
@@ -2914,6 +2928,37 @@ Règles:
                           const newClients = validAssos.filter(a => a.isNewClient && a.nom?.trim());
                           const existingClients = validAssos.filter(a => a.clientId && a.clientId !== '__new__' && !a.isNewClient).map(a => ({ ...a, existingId: a.clientId }));
                           
+                          // Vérifier si des clients existants ont déjà des données pour cette campagne
+                          const clientsWithExistingData = [];
+                          for (const client of existingClients) {
+                            const firebaseClient = firebaseAssociations.find(fa => fa.id === client.existingId);
+                            if (firebaseClient && firebaseClient.campagnes && firebaseClient.campagnes[addStatsCampagne]) {
+                              const existingCampagne = firebaseClient.campagnes[addStatsCampagne];
+                              // Vérifier quelles années ont des données
+                              const conflictingYears = [];
+                              if (existingCampagne.collecte2024 && client.collecte2024) conflictingYears.push('2024');
+                              if (existingCampagne.collecte2025 && client.collecte2025) conflictingYears.push('2025');
+                              if (existingCampagne.collecte2023 && client.collecte2023) conflictingYears.push('2023');
+                              if (existingCampagne.collecte2022 && client.collecte2022) conflictingYears.push('2022');
+                              
+                              if (conflictingYears.length > 0) {
+                                clientsWithExistingData.push({
+                                  ...client,
+                                  nom: firebaseClient.nom,
+                                  conflictingYears,
+                                  existingData: existingCampagne
+                                });
+                              }
+                            }
+                          }
+                          
+                          // S'il y a des données existantes, demander confirmation
+                          if (clientsWithExistingData.length > 0) {
+                            const clientNames = clientsWithExistingData.map(c => `• ${c.nom} (${c.conflictingYears.join(', ')})`).join('\n');
+                            const confirmed = window.confirm(`⚠️ ATTENTION - Données existantes détectées !\n\nLes clients suivants ont déjà des données pour la campagne ${addStatsCampagne === 'fa' ? 'Fin d\'année' : addStatsCampagne === 'ifi' ? 'IFI' : 'Annuelle'} :\n\n${clientNames}\n\n🔄 Voulez-vous ÉCRASER les données existantes ?\n\nCliquez OK pour remplacer, Annuler pour abandonner.`);
+                            if (!confirmed) return;
+                          }
+                          
                           // S'il y a des nouveaux clients, demander confirmation
                           if (newClients.length > 0) {
                             setAddStatsPendingData({ newClients: newClients.map(a => ({ ...a, confirmedName: a.nom.trim() })), existingClients });
@@ -2925,7 +2970,19 @@ Règles:
                             
                             for (const asso of existingClients) {
                               try {
-                                const campagneData = { collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
+                                const campagneData = { 
+                                  collecte2024: parseFloat(asso.collecte2024) || 0, 
+                                  collecte2025: parseFloat(asso.collecte2025) || 0, 
+                                  dons2024: parseFloat(asso.dons2024) || 0, 
+                                  dons2025: parseFloat(asso.dons2025) || 0,
+                                  collecte2023: parseFloat(asso.collecte2023) || 0,
+                                  dons2023: parseFloat(asso.dons2023) || 0,
+                                  collecte2022: parseFloat(asso.collecte2022) || 0,
+                                  dons2022: parseFloat(asso.dons2022) || 0,
+                                  evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), 
+                                  lastUpdate: new Date().toISOString(), 
+                                  updatedBy: currentUser?.email || 'anonymous' 
+                                };
                                 await db.collection('associations_data').doc(asso.existingId).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
                                 saved++;
                               } catch (e) { errors++; console.error(e); }
