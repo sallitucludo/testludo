@@ -21,6 +21,10 @@
       0%, 100% { transform: scale(1); }
       50% { transform: scale(1.05); }
     }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
     @media print {
       body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       .no-print, nav, header button { display: none !important; }
@@ -121,6 +125,8 @@ function App() {
   const [importMode, setImportMode] = useState(null); // 'image' ou 'manual'
   const [nbAssos, setNbAssos] = useState(1);
   const [multiAssosData, setMultiAssosData] = useState([]);
+  const [analyzeTimer, setAnalyzeTimer] = useState(0);
+  const [importBenchmarkType, setImportBenchmarkType] = useState(''); // 'ifi', 'fa', 'annuelle'
   
   // Historique des benchmarks
   const [benchmarkHistory, setBenchmarkHistory] = useState(() => {
@@ -148,11 +154,24 @@ function App() {
     }
   };
 
+  // Timer pour l'analyse
+  React.useEffect(() => {
+    let interval;
+    if (importLoading) {
+      setAnalyzeTimer(0);
+      interval = setInterval(() => {
+        setAnalyzeTimer(t => t + 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [importLoading]);
+
   // Fonction d'analyse d'image avec Claude Vision
   const analyzeImage = async () => {
     if (!importImage) return;
     setImportLoading(true);
     setImportError('');
+    setAnalyzeTimer(0);
     
     try {
       const response = await fetch('https://misty-tooth-478d.sallitucludo.workers.dev', {
@@ -267,6 +286,7 @@ Règles:
     setImportMode(null);
     setNbAssos(1);
     setMultiAssosData([]);
+    setImportBenchmarkType('');
   };
 
   const initManualAssos = (count) => {
@@ -291,6 +311,7 @@ Règles:
       id: Date.now(),
       date: new Date().toISOString(),
       user: currentUser?.name || 'Anonyme',
+      type: benchmarkData.type || '',
       nbAssos: benchmarkData.nbAssos,
       moyCollecte: benchmarkData.moyCollecte,
       moyDons: benchmarkData.moyDons,
@@ -582,58 +603,111 @@ Règles:
 
               {/* ÉTAPE 1 : CHOIX MÉTHODE */}
               {importStep === 1 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
-                  {/* Option Image */}
-                  <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(0,217,255,0.3)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '48px', marginBottom: '16px' }}>📷</div>
-                    <h3 style={{ fontSize: '18px', marginBottom: '8px' }}>Import par image</h3>
-                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '12px' }}>Uploadez une capture d'écran et l'IA extrait les données</p>
-                    
-                    {/* Consigne */}
-                    <div style={{ background: 'rgba(255,193,7,0.1)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left' }}>
-                      <p style={{ color: '#ffc107', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Données requises dans l'image :</p>
-                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Collecte 2024 + Nombre de dons 2024</p>
-                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 8px' }}>• Collecte 2025 + Nombre de dons 2025</p>
-                      <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: 0, fontStyle: 'italic' }}>💡 Nom des assos et secteur : modifiables après • Don moyen : calculé auto</p>
+                <>
+                  {/* Sélection du type de benchmark */}
+                  <div style={{ background: 'rgba(0,217,255,0.05)', borderRadius: '12px', padding: '20px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
+                    <label style={{ display: 'block', color: '#00d9ff', fontSize: '14px', fontWeight: '600', marginBottom: '12px' }}>📊 Type de benchmark *</label>
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                      {[
+                        { id: 'ifi', label: 'Campagne IFI', desc: '2026 vs 2025' },
+                        { id: 'fa', label: 'Campagne FA', desc: '2025 vs 2024' },
+                        { id: 'annuelle', label: 'Collecte annuelle', desc: '2025 vs 2024' }
+                      ].map(type => (
+                        <button
+                          key={type.id}
+                          onClick={() => setImportBenchmarkType(type.id)}
+                          style={{
+                            flex: '1',
+                            minWidth: '140px',
+                            padding: '14px 16px',
+                            background: importBenchmarkType === type.id ? 'linear-gradient(135deg, #00d9ff, #0099ff)' : 'rgba(255,255,255,0.05)',
+                            border: importBenchmarkType === type.id ? 'none' : '1px solid rgba(255,255,255,0.15)',
+                            borderRadius: '10px',
+                            color: '#fff',
+                            cursor: 'pointer',
+                            textAlign: 'center',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <p style={{ fontSize: '14px', fontWeight: '600', margin: '0 0 4px' }}>{type.label}</p>
+                          <p style={{ fontSize: '11px', color: importBenchmarkType === type.id ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.4)', margin: 0 }}>{type.desc}</p>
+                        </button>
+                      ))}
                     </div>
-                    
-                    {!importImagePreview ? (
-                      <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
-                        Choisir une image
-                        <input type="file" accept="image/*" onChange={(e) => { handleImageUpload(e); setImportMode('image'); }} style={{ display: 'none' }} />
-                      </label>
-                    ) : (
-                      <>
-                        <img src={importImagePreview} alt="Preview" style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '8px', marginBottom: '16px' }} />
-                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-                          <button onClick={resetImport} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>Changer</button>
-                          <button onClick={analyzeImage} disabled={importLoading} style={{ padding: '10px 16px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: '600', cursor: 'pointer', fontSize: '12px' }}>
-                            {importLoading ? '⏳ Analyse...' : '🔍 Analyser'}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                    {importError && <p style={{ color: '#ff5252', marginTop: '12px', fontSize: '12px' }}>{importError}</p>}
                   </div>
 
-                  {/* Option Manuelle */}
-                  <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</div>
-                    <h3 style={{ fontSize: '18px', marginBottom: '8px' }}>Saisie manuelle</h3>
-                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Entrez vos données directement</p>
-                    
-                    <div style={{ marginBottom: '16px' }}>
-                      <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '8px' }}>Combien d'associations ?</label>
-                      <select value={nbAssos} onChange={(e) => setNbAssos(parseInt(e.target.value))} style={{ padding: '12px 20px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', color: '#fff', fontSize: '16px', cursor: 'pointer', width: '100px' }}>
-                        {[...Array(20)].map((_, i) => <option key={i+1} value={i+1}>{i+1}</option>)}
-                      </select>
+                  {/* Options import (grisées si pas de type sélectionné) */}
+                  <div style={{ opacity: importBenchmarkType ? 1 : 0.5, pointerEvents: importBenchmarkType ? 'auto' : 'none' }}>
+                    {!importBenchmarkType && (
+                      <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '16px' }}>👆 Sélectionnez d'abord le type de benchmark</p>
+                    )}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+                      {/* Option Image */}
+                      <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(0,217,255,0.3)', textAlign: 'center' }}>
+                        <div style={{ fontSize: '48px', marginBottom: '16px' }}>📷</div>
+                        <h3 style={{ fontSize: '18px', marginBottom: '8px' }}>Import par image</h3>
+                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '12px' }}>Uploadez une capture d'écran et l'IA extrait les données</p>
+                        
+                        {/* Consigne */}
+                        <div style={{ background: 'rgba(255,193,7,0.1)', border: '1px solid rgba(255,193,7,0.2)', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left' }}>
+                          <p style={{ color: '#ffc107', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Données requises dans l'image :</p>
+                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Collecte 2024 + Nombre de dons 2024</p>
+                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 8px' }}>• Collecte 2025 + Nombre de dons 2025</p>
+                          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', margin: 0, fontStyle: 'italic' }}>💡 Nom des assos et secteur : modifiables après • Don moyen : calculé auto</p>
+                        </div>
+                        
+                        {!importImagePreview ? (
+                          <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
+                            Choisir une image
+                            <input type="file" accept="image/*" onChange={(e) => { handleImageUpload(e); setImportMode('image'); }} style={{ display: 'none' }} />
+                          </label>
+                        ) : (
+                          <>
+                            <img src={importImagePreview} alt="Preview" style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '8px', marginBottom: '16px' }} />
+                            <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                              <button onClick={resetImport} style={{ padding: '10px 16px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>Changer</button>
+                              <button onClick={analyzeImage} disabled={importLoading} style={{ padding: '10px 16px', background: 'linear-gradient(135deg, #00d9ff, #0099ff)', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: '600', cursor: 'pointer', fontSize: '12px' }}>
+                                {importLoading ? `⏳ Analyse en cours... ${analyzeTimer}s` : '🔍 Analyser'}
+                              </button>
+                            </div>
+                            {importLoading && (
+                              <div style={{ marginTop: '16px' }}>
+                                <div style={{ background: 'rgba(0,217,255,0.1)', borderRadius: '8px', padding: '12px' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                    <div style={{ width: '16px', height: '16px', border: '2px solid #00d9ff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                                    <span style={{ color: '#00d9ff', fontSize: '13px' }}>L'IA analyse votre image...</span>
+                                  </div>
+                                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', margin: '8px 0 0', textAlign: 'center' }}>
+                                    {analyzeTimer < 5 ? 'Lecture du tableau...' : analyzeTimer < 15 ? 'Extraction des données...' : analyzeTimer < 25 ? 'Conversion des montants...' : 'Finalisation...'}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        )}
+                        {importError && <p style={{ color: '#ff5252', marginTop: '12px', fontSize: '12px' }}>{importError}</p>}
+                      </div>
+
+                      {/* Option Manuelle */}
+                      <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'center' }}>
+                        <div style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</div>
+                        <h3 style={{ fontSize: '18px', marginBottom: '8px' }}>Saisie manuelle</h3>
+                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Entrez vos données directement</p>
+                        
+                        <div style={{ marginBottom: '16px' }}>
+                          <label style={{ display: 'block', color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '8px' }}>Combien d'associations ?</label>
+                          <select value={nbAssos} onChange={(e) => setNbAssos(parseInt(e.target.value))} style={{ padding: '12px 20px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', color: '#fff', fontSize: '16px', cursor: 'pointer', width: '100px' }}>
+                            {[...Array(20)].map((_, i) => <option key={i+1} value={i+1}>{i+1}</option>)}
+                          </select>
+                        </div>
+                        
+                        <button onClick={() => initManualAssos(nbAssos)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
+                          Continuer avec {nbAssos} asso{nbAssos > 1 ? 's' : ''}
+                        </button>
+                      </div>
                     </div>
-                    
-                    <button onClick={() => initManualAssos(nbAssos)} style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
-                      Continuer avec {nbAssos} asso{nbAssos > 1 ? 's' : ''}
-                    </button>
                   </div>
-                </div>
+                </>
               )}
 
               {/* ÉTAPE 2 : SAISIE DONNÉES (mode image) */}
@@ -844,12 +918,19 @@ Règles:
                       };
                     });
 
+                    const benchmarkTypeLabel = importBenchmarkType === 'ifi' ? 'Campagne IFI' : importBenchmarkType === 'fa' ? 'Campagne FA' : 'Collecte annuelle';
+
                     return (
                       <>
                         {/* BENCHMARK GLOBAL */}
                         <div style={{ background: 'linear-gradient(135deg, rgba(0,217,255,0.1), rgba(0,153,255,0.05))', borderRadius: '16px', padding: '24px', border: '1px solid rgba(0,217,255,0.2)', marginBottom: '24px' }}>
-                          <h3 style={{ fontSize: '20px', margin: '0 0 8px' }}>📊 Benchmark global</h3>
-                          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Moyenne calculée sur {multiAssosData.length} association{multiAssosData.length > 1 ? 's' : ''}</p>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+                            <div>
+                              <h3 style={{ fontSize: '20px', margin: '0 0 8px' }}>📊 Benchmark global</h3>
+                              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', margin: 0 }}>Moyenne calculée sur {multiAssosData.length} association{multiAssosData.length > 1 ? 's' : ''}</p>
+                            </div>
+                            <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: '600' }}>{benchmarkTypeLabel}</span>
+                          </div>
                         </div>
 
                         {/* LES 3 MOYENNES GLOBALES */}
@@ -997,6 +1078,7 @@ Règles:
                         };
                       });
                       saveBenchmark({
+                        type: importBenchmarkType,
                         nbAssos: multiAssosData.length,
                         moyCollecte: validC.length > 0 ? validC.reduce((s, e) => s + e.evolCollecte, 0) / validC.length : 0,
                         moyDons: validD.length > 0 ? validD.reduce((s, e) => s + e.evolDons, 0) / validD.length : 0,
@@ -1019,9 +1101,16 @@ Règles:
                       <div key={bench.id} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '12px', padding: '16px', border: '1px solid rgba(255,255,255,0.06)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                           <div>
-                            <p style={{ fontSize: '14px', fontWeight: '600', margin: '0 0 4px' }}>
-                              {new Date(bench.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </p>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                              <p style={{ fontSize: '14px', fontWeight: '600', margin: 0 }}>
+                                {new Date(bench.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </p>
+                              {bench.type && (
+                                <span style={{ background: bench.type === 'ifi' ? 'rgba(156,39,176,0.2)' : bench.type === 'fa' ? 'rgba(255,152,0,0.2)' : 'rgba(76,175,80,0.2)', color: bench.type === 'ifi' ? '#ce93d8' : bench.type === 'fa' ? '#ffb74d' : '#81c784', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: '600' }}>
+                                  {bench.type === 'ifi' ? 'IFI' : bench.type === 'fa' ? 'FA' : 'Annuelle'}
+                                </span>
+                              )}
+                            </div>
                             <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', margin: 0 }}>
                               Par {bench.user} • {bench.nbAssos} association{bench.nbAssos > 1 ? 's' : ''}
                             </p>
