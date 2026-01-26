@@ -540,11 +540,11 @@ Règles:
       }
       
       // Trouver les colonnes
-      const headers = jsonData[0].map(h => String(h || '').toLowerCase().trim());
+      const headers = jsonData[0].map(h => h ? String(h).toLowerCase().trim() : '');
       
       // Mapping des colonnes possibles
       const findColumn = (keywords) => {
-        return headers.findIndex(h => keywords.some(k => h.includes(k)));
+        return headers.findIndex(h => h && keywords.some(k => h.includes(k)));
       };
       
       const nomCol = findColumn(['nom', 'association', 'client', 'organisation']);
