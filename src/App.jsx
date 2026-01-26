@@ -523,7 +523,7 @@ Règles:
     setAddStatsLoading(false);
   };
 
-  // Fonction pour analyser un fichier Excel
+  // Fonction pour analyser un fichier Excel avec l'IA
   const analyzeExcelFile = async (file) => {
     setAddStatsExcelLoading(true);
     setAddStatsError('');
@@ -539,101 +539,133 @@ Règles:
         throw new Error('Le fichier Excel semble vide ou mal formaté');
       }
       
-      // Trouver les colonnes
-      const headers = jsonData[0].map(h => h ? String(h).toLowerCase().trim() : '');
+      // Convertir les données Excel en texte pour l'IA
+      const excelText = jsonData.map(row => row.join(' | ')).join('\n');
       
-      // Mapping des colonnes possibles
-      const findColumn = (keywords) => {
-        return headers.findIndex(h => h && keywords.some(k => h.includes(k)));
-      };
+      // Envoyer à l'IA pour analyse
+      const response = await fetch('https://misty-tooth-478d.sallitucludo.workers.dev', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 4000,
+          messages: [{
+            role: 'user',
+            content: `Analyse ce tableau de données de collecte/fundraising extrait d'un fichier Excel.
+
+DONNÉES DU FICHIER:
+${excelText}
+
+IMPORTANT: Extrais TOUTES les données que tu trouves pour TOUTES les années présentes (2020, 2021, 2022, 2023, 2024, 2025, etc.).
+
+Retourne un tableau JSON avec les données trouvées. Format STRICT (sans markdown, sans backticks, juste le JSON):
+
+[
+  {
+    "nom": "nom du client/association",
+    "secteur": "secteur en français (Social, Médical, Protection animale, Enfance, Aide internationale, Catholique, etc.) - déduis-le si non présent",
+    "collecte2020": nombre ou null si pas trouvé,
+    "dons2020": nombre ou null si pas trouvé,
+    "collecte2021": nombre ou null si pas trouvé,
+    "dons2021": nombre ou null si pas trouvé,
+    "collecte2022": nombre ou null si pas trouvé,
+    "dons2022": nombre ou null si pas trouvé,
+    "collecte2023": nombre ou null si pas trouvé,
+    "dons2023": nombre ou null si pas trouvé,
+    "collecte2024": nombre ou null si pas trouvé,
+    "dons2024": nombre ou null si pas trouvé,
+    "collecte2025": nombre ou null si pas trouvé,
+    "dons2025": nombre ou null si pas trouvé
+  }
+]
+
+Règles:
+- Extrais TOUS les clients/associations visibles
+- Pour chaque client, extrais TOUTES les années présentes dans le tableau
+- Convertis les montants en nombres entiers (1 534 669,00 € -> 1534669)
+- Si une donnée n'est pas présente, mets null
+- Ignore les lignes avec #DIV/0! ou erreurs ou totaux
+- Retourne UNIQUEMENT le tableau JSON, rien d'autre`
+          }]
+        })
+      });
       
-      const nomCol = findColumn(['nom', 'association', 'client', 'organisation']);
-      const secteurCol = findColumn(['secteur', 'catégorie', 'categorie', 'type']);
-      const collecte2025Col = findColumn(['collecte 2025', 'collecte2025', '2025 collecte', 'ca 2025', 'montant 2025']);
-      const collecte2024Col = findColumn(['collecte 2024', 'collecte2024', '2024 collecte', 'ca 2024', 'montant 2024']);
-      const collecte2023Col = findColumn(['collecte 2023', 'collecte2023', '2023 collecte', 'ca 2023', 'montant 2023']);
-      const collecte2022Col = findColumn(['collecte 2022', 'collecte2022', '2022 collecte', 'ca 2022', 'montant 2022']);
-      const collecte2021Col = findColumn(['collecte 2021', 'collecte2021', '2021 collecte', 'ca 2021', 'montant 2021']);
-      const collecte2020Col = findColumn(['collecte 2020', 'collecte2020', '2020 collecte', 'ca 2020', 'montant 2020']);
-      const dons2025Col = findColumn(['dons 2025', 'dons2025', '2025 dons', 'nb dons 2025', 'nombre dons 2025']);
-      const dons2024Col = findColumn(['dons 2024', 'dons2024', '2024 dons', 'nb dons 2024', 'nombre dons 2024']);
-      const dons2023Col = findColumn(['dons 2023', 'dons2023', '2023 dons', 'nb dons 2023', 'nombre dons 2023']);
-      const dons2022Col = findColumn(['dons 2022', 'dons2022', '2022 dons', 'nb dons 2022', 'nombre dons 2022']);
-      const dons2021Col = findColumn(['dons 2021', 'dons2021', '2021 dons', 'nb dons 2021', 'nombre dons 2021']);
-      const dons2020Col = findColumn(['dons 2020', 'dons2020', '2020 dons', 'nb dons 2020', 'nombre dons 2020']);
+      const apiData = await response.json();
       
-      if (nomCol === -1) {
-        throw new Error('Colonne "Nom" non trouvée. Vérifiez que votre Excel contient une colonne avec le nom des associations.');
+      if (apiData.error) {
+        throw new Error(apiData.error.message || 'Erreur API');
       }
       
-      // Parser les données
-      const parseNumber = (val) => {
-        if (val === null || val === undefined || val === '') return '';
-        const num = String(val).replace(/[^\d]/g, '');
-        return num || '';
-      };
+      const text = apiData.content?.[0]?.text || '';
+      console.log('Réponse API Excel:', text);
       
-      const assosData = [];
-      const yearsWithData = new Set();
+      // Parse le JSON
+      const cleanJson = text.replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(cleanJson);
       
-      for (let i = 1; i < jsonData.length; i++) {
-        const row = jsonData[i];
-        const nom = row[nomCol];
-        
-        if (!nom || String(nom).trim() === '') continue;
-        
-        const asso = {
-          id: i - 1,
-          nom: String(nom).trim(),
-          secteur: secteurCol !== -1 && row[secteurCol] ? String(row[secteurCol]).trim() : 'Social',
-          clientId: '',
-          isNewClient: false,
-          collecte2025: collecte2025Col !== -1 ? parseNumber(row[collecte2025Col]) : '',
-          collecte2024: collecte2024Col !== -1 ? parseNumber(row[collecte2024Col]) : '',
-          collecte2023: collecte2023Col !== -1 ? parseNumber(row[collecte2023Col]) : '',
-          collecte2022: collecte2022Col !== -1 ? parseNumber(row[collecte2022Col]) : '',
-          collecte2021: collecte2021Col !== -1 ? parseNumber(row[collecte2021Col]) : '',
-          collecte2020: collecte2020Col !== -1 ? parseNumber(row[collecte2020Col]) : '',
-          dons2025: dons2025Col !== -1 ? parseNumber(row[dons2025Col]) : '',
-          dons2024: dons2024Col !== -1 ? parseNumber(row[dons2024Col]) : '',
-          dons2023: dons2023Col !== -1 ? parseNumber(row[dons2023Col]) : '',
-          dons2022: dons2022Col !== -1 ? parseNumber(row[dons2022Col]) : '',
-          dons2021: dons2021Col !== -1 ? parseNumber(row[dons2021Col]) : '',
-          dons2020: dons2020Col !== -1 ? parseNumber(row[dons2020Col]) : '',
-        };
-        
-        // Détecter les années avec données
-        ['2020', '2021', '2022', '2023', '2024', '2025'].forEach(year => {
-          if (asso[`collecte${year}`]) yearsWithData.add(year);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        // Détecter les années qui ont des données
+        const yearsWithData = new Set();
+        parsed.forEach(item => {
+          ['2020', '2021', '2022', '2023', '2024', '2025'].forEach(year => {
+            if (item[`collecte${year}`] !== null && item[`collecte${year}`] !== undefined) {
+              yearsWithData.add(year);
+            }
+          });
         });
         
-        // Essayer de matcher avec clients existants
-        const matchedClient = firebaseAssociations.find(fa => 
-          fa.nom.toLowerCase().includes(asso.nom.toLowerCase()) || 
-          asso.nom.toLowerCase().includes(fa.nom.toLowerCase())
-        );
-        if (matchedClient) {
-          asso.clientId = matchedClient.id;
-          asso.nom = matchedClient.nom;
-          asso.secteur = matchedClient.secteur;
-        }
+        // Activer automatiquement les checkboxes pour les années trouvées
+        const extraYears = [];
+        yearsWithData.forEach(year => {
+          if (year !== addStatsPeriode) {
+            extraYears.push(year);
+          }
+        });
+        setAddStatsExtraYears(extraYears);
         
-        assosData.push(asso);
-      }
-      
-      if (assosData.length === 0) {
+        // Mapper les données
+        const assosData = parsed.map((a, i) => ({
+          id: i,
+          nom: a.nom || `Client ${i+1}`,
+          secteur: a.secteur || 'Social',
+          clientId: '',
+          isNewClient: false,
+          collecte2020: a.collecte2020 ? String(a.collecte2020) : '',
+          dons2020: a.dons2020 ? String(a.dons2020) : '',
+          collecte2021: a.collecte2021 ? String(a.collecte2021) : '',
+          dons2021: a.dons2021 ? String(a.dons2021) : '',
+          collecte2022: a.collecte2022 ? String(a.collecte2022) : '',
+          dons2022: a.dons2022 ? String(a.dons2022) : '',
+          collecte2023: a.collecte2023 ? String(a.collecte2023) : '',
+          dons2023: a.dons2023 ? String(a.dons2023) : '',
+          collecte2024: a.collecte2024 ? String(a.collecte2024) : '',
+          dons2024: a.dons2024 ? String(a.dons2024) : '',
+          collecte2025: a.collecte2025 ? String(a.collecte2025) : '',
+          dons2025: a.dons2025 ? String(a.dons2025) : ''
+        }));
+        
+        // Essayer de matcher avec les clients existants
+        assosData.forEach(asso => {
+          const matchedClient = firebaseAssociations.find(fa => 
+            fa.nom.toLowerCase().includes(asso.nom.toLowerCase()) || 
+            asso.nom.toLowerCase().includes(fa.nom.toLowerCase())
+          );
+          if (matchedClient) {
+            asso.clientId = matchedClient.id;
+            asso.nom = matchedClient.nom;
+            asso.secteur = matchedClient.secteur;
+          }
+        });
+        
+        setAddStatsMultiData(assosData);
+        setAddStatsMode('excel');
+        setAddStatsStep(4);
+        
+        const yearsFound = Array.from(yearsWithData).sort().join(', ');
+        console.log(`✅ ${assosData.length} client(s) importé(s) depuis Excel - Années: ${yearsFound}`);
+      } else {
         throw new Error('Aucune donnée valide trouvée dans le fichier Excel');
       }
-      
-      // Activer les années trouvées
-      const extraYears = Array.from(yearsWithData).filter(y => y !== addStatsPeriode);
-      setAddStatsExtraYears(extraYears);
-      
-      setAddStatsMultiData(assosData);
-      setAddStatsMode('excel');
-      setAddStatsStep(4);
-      
-      console.log(`✅ ${assosData.length} client(s) importé(s) depuis Excel - Années: ${Array.from(yearsWithData).sort().join(', ')}`);
       
     } catch (err) {
       console.error('Erreur import Excel:', err);
