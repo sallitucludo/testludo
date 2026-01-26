@@ -1,76 +1,9 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ComparAsso</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
-  <!-- Firebase -->
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <!-- html2canvas pour capture d'écran -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script>
-    // Firebase Configuration
-    const firebaseConfig = {
-      apiKey: "AIzaSyCysnpV9xaNl8cxdtQ8cAmrMY6jja7VYCM",
-      authDomain: "test-asso-46e78.firebaseapp.com",
-      projectId: "test-asso-46e78",
-      storageBucket: "test-asso-46e78.firebasestorage.app",
-      messagingSenderId: "657001275578",
-      appId: "1:657001275578:web:4ad5e045600965dced6283",
-      measurementId: "G-ZHJR60BREG"
-    };
-    // Initialize Firebase
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.firestore();
-  </script>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', -apple-system, sans-serif; overflow-x: hidden; }
-    input, select, button { font-family: inherit; }
-    input:focus, select:focus { outline: 2px solid #00d9ff; }
-    option { background: #1a1a2e; }
-    @keyframes slideIn {
-      from { opacity: 0; transform: translateX(-20px); }
-      to { opacity: 1; transform: translateX(0); }
-    }
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.05); }
-    }
-    @keyframes spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    @media print {
-      body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-      .no-print, nav, header button { display: none !important; }
-      header { background: #fff !important; border-bottom: 2px solid #333 !important; }
-      main { padding: 20px !important; max-width: 100% !important; }
-    }
-    @media (max-width: 768px) {
-      .desktop-nav { display: none !important; }
-      .mobile-nav { display: flex !important; }
-      .header-desktop { display: none !important; }
-      .header-mobile { display: flex !important; }
-      .main-content { padding: 12px !important; }
-      h2 { font-size: 18px !important; }
-      h3 { font-size: 14px !important; }
-      select { font-size: 13px !important; padding: 8px 10px !important; }
-    }
-    @media (min-width: 769px) {
-      .mobile-nav { display: none !important; }
-      .header-mobile { display: none !important; }
-    }
-    </style>
-</head>
-<body>
-  <div id="root"></div>
-  <script type="text/babel">
-const { useState, useEffect } = React;
+import { useState, useEffect, useMemo } from 'react';
+import { db } from './firebase';
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, onSnapshot, orderBy, query, limit, where } from 'firebase/firestore';
+import html2canvas from 'html2canvas';
+
+
 
 const CATEGORIES = ['Aide internationale', 'Catholique', 'Médical et secourisme', 'Enfance', 'Social', 'Protection animale'];
 
@@ -244,14 +177,12 @@ function App() {
   };
 
   // Charger les benchmarks depuis Firebase au démarrage
-  React.useEffect(() => {
-    const unsubscribe = db.collection('benchmarks')
-      .orderBy('date', 'desc')
-      .limit(50)
-      .onSnapshot((snapshot) => {
-        const benchmarks = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
+  useEffect(() => {
+    const q = query(collection(db, 'benchmarks'), orderBy('date', 'desc'), limit(50));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const benchmarks = snapshot.docs.map(d => ({
+          id: d.id,
+          ...d.data()
         }));
         setBenchmarkHistory(benchmarks);
         setBenchmarkLoading(false);
@@ -263,13 +194,12 @@ function App() {
   }, []);
 
   // Charger les associations enrichies depuis Firebase
-  React.useEffect(() => {
-    const unsubscribe = db.collection('associations_data')
-      .orderBy('nom')
-      .onSnapshot((snapshot) => {
-        const assos = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
+  useEffect(() => {
+    const q = query(collection(db, 'associations_data'), orderBy('nom'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const assos = snapshot.docs.map(d => ({
+          id: d.id,
+          ...d.data()
         }));
         setFirebaseAssociations(assos);
         setFirebaseAssosLoading(false);
@@ -280,8 +210,9 @@ function App() {
     return () => unsubscribe();
   }, []);
 
+
   // Transformer les données Firebase en format plat pour le dashboard
-  const dashboardAssociations = React.useMemo(() => {
+  const dashboardAssociations = useMemo(() => {
     const result = [];
     firebaseAssociations.forEach(asso => {
       const campagnes = asso.campagnes || {};
@@ -323,7 +254,7 @@ function App() {
   };
 
   // Timer pour l'analyse
-  React.useEffect(() => {
+  useEffect(() => {
     let interval;
     if (importLoading) {
       setAnalyzeTimer(0);
@@ -635,9 +566,7 @@ Règles:
     
     try {
       // Chercher si l'asso existe déjà (exactement ou similaire)
-      const existingQuery = await db.collection('associations_data')
-        .where('nomNormalized', '==', nomNormalized)
-        .get();
+      const existingQuery = await getDocs(query(collection(db, 'associations_data'), where('nomNormalized', '==', nomNormalized)));
       
       const campaignData = {
         collecte2024: parseInt(assoData.collecte2024) || 0,
@@ -654,7 +583,7 @@ Règles:
         const docId = existingQuery.docs[0].id;
         const existingData = existingQuery.docs[0].data();
         
-        await db.collection('associations_data').doc(docId).update({
+        await updateDoc(doc(db, 'associations_data', docId), {
           [`campagnes.${benchmarkType}`]: campaignData,
           secteur: assoData.secteur || existingData.secteur,
           lastUpdate: new Date().toISOString()
@@ -724,7 +653,7 @@ Règles:
     if (!pending) return;
     
     try {
-      await db.collection('associations_data').add({
+      await addDoc(collection(db, 'associations_data'), {
         nom: confirmedName,
         nomNormalized: confirmedName.toLowerCase(),
         secteur: pending.data.secteur || 'Social',
@@ -799,7 +728,7 @@ Règles:
       assos: benchmarkData.assos || []
     };
     try {
-      const docRef = await db.collection('benchmarks').add(newBenchmark);
+      const docRef = await addDoc(collection(db, 'benchmarks'), newBenchmark);
       
       // Sauvegarder aussi les associations enrichies
       if (benchmarkData.fullAssosData && benchmarkData.type) {
@@ -816,7 +745,7 @@ Règles:
 
   const deleteBenchmark = async (id) => {
     try {
-      await db.collection('benchmarks').doc(id).delete();
+      await deleteDoc(doc(db, 'benchmarks', id));
     } catch (error) {
       console.error('Erreur suppression Firebase:', error);
       alert('Erreur lors de la suppression');
@@ -2849,7 +2778,7 @@ Règles:
                               setAddStatsSaving(true);
                               try {
                                 const mergedCampagneData = { ...existingCampagne, ...campagneData };
-                                await db.collection('associations_data').doc(existingClient.id).update({ [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
+                                await updateDoc(doc(db, 'associations_data', existingClient.id), { [`campagnes.${addStatsCampagne}`]: mergedCampagneData, lastUpdate: new Date().toISOString() });
                                 showSuccessModal('Données ajoutées !', 'Les données ont été enregistrées avec succès');
                                 setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025'); setAddStatsExtraYears([]);
                               } catch (error) { showErrorModal('Erreur', error.message); }
@@ -3035,7 +2964,7 @@ Règles:
                                     lastUpdate: new Date().toISOString(), 
                                     updatedBy: currentUser?.email || 'anonymous' 
                                   };
-                                  await db.collection('associations_data').doc(asso.existingId).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
+                                  await updateDoc(doc(db, 'associations_data', asso.existingId), { [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
                                   saved++;
                                 } catch (e) { errors++; console.error(e); }
                               }
@@ -3138,7 +3067,7 @@ Règles:
                           setAddStatsSaving(true);
                           try {
                             const mergedCampagneData = { ...updateConfirmData.existingData, ...updateConfirmData.newData };
-                            await db.collection('associations_data').doc(updateConfirmData.client.id).update({ 
+                            await updateDoc(doc(db, 'associations_data', updateConfirmData.client.id), { 
                               [`campagnes.${updateConfirmData.campagneType}`]: mergedCampagneData, 
                               lastUpdate: new Date().toISOString() 
                             });
@@ -3223,7 +3152,7 @@ Règles:
                             for (const asso of (addStatsPendingData.existingClients || [])) {
                               try {
                                 const campagneData = { collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
-                                await db.collection('associations_data').doc(asso.existingId).update({ [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
+                                await updateDoc(doc(db, 'associations_data', asso.existingId), { [`campagnes.${addStatsCampagne}`]: campagneData, lastUpdate: new Date().toISOString() });
                                 saved++;
                               } catch (e) { errors++; console.error(e); }
                             }
@@ -3234,7 +3163,7 @@ Règles:
                               try {
                                 const nomNormalized = asso.confirmedName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
                                 const campagneData = { collecte2024: parseFloat(asso.collecte2024) || 0, collecte2025: parseFloat(asso.collecte2025) || 0, dons2024: parseFloat(asso.dons2024) || 0, dons2025: parseFloat(asso.dons2025) || 0, evolution: ((parseFloat(asso.collecte2025) - parseFloat(asso.collecte2024)) / parseFloat(asso.collecte2024) * 100).toFixed(1), lastUpdate: new Date().toISOString(), updatedBy: currentUser || 'anonymous' };
-                                await db.collection('associations_data').add({ nom: asso.confirmedName.trim(), nomNormalized, secteur: asso.secteur, campagnes: { [addStatsCampagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
+                                await addDoc(collection(db, 'associations_data'), { nom: asso.confirmedName.trim(), nomNormalized, secteur: asso.secteur, campagnes: { [addStatsCampagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
                                 created++;
                               } catch (e) { errors++; console.error(e); }
                             }
@@ -3249,7 +3178,7 @@ Règles:
                               // Utiliser directement les données préparées (contient déjà les bonnes années)
                               const { nom, secteur, campagne, ...campagneFields } = addStatsPendingData;
                               const campagneData = { ...campagneFields };
-                              await db.collection('associations_data').add({ nom: addStatsConfirmName.trim(), nomNormalized: nomNormalized, secteur: addStatsPendingData.secteur, campagnes: { [addStatsPendingData.campagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
+                              await addDoc(collection(db, 'associations_data'), { nom: addStatsConfirmName.trim(), nomNormalized: nomNormalized, secteur: addStatsPendingData.secteur, campagnes: { [addStatsPendingData.campagne]: campagneData }, createdAt: new Date().toISOString(), lastUpdate: new Date().toISOString(), createdBy: currentUser || 'anonymous' });
                               showSuccessModal('Client créé !', 'Nouveau client créé avec succès');
                               setAddStatsShowConfirm(false); setAddStatsPendingData(null); setAddStatsStep(1); setAddStatsCampagne(''); setAddStatsMode(''); setAddStatsMultiData([]); setAddStatsPeriode('2025vs2024'); setAddStatsExtraYears([]);
                             } catch (error) { console.error('Erreur Firebase:', error); showErrorModal('Erreur', 'Erreur lors de la création du client'); }
@@ -3464,7 +3393,7 @@ Règles:
                       <button 
                         onClick={async () => {
                           try {
-                            await db.collection('associations_data').doc(deleteClientId).delete();
+                            await deleteDoc(doc(db, 'associations_data', deleteClientId));
                             showSuccessModal('Client supprimé', 'Le client a été supprimé avec succès');
                             setDeleteClientId(null);
                             setDeleteClientName('');
@@ -4932,7 +4861,5 @@ Règles:
   );
 }
 
-ReactDOM.render(<App />, document.getElementById('root'));
-  </script>
-</body>
-</html>
+
+export default App;
