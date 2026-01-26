@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { db } from './firebase';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, onSnapshot, orderBy, query, limit, where } from 'firebase/firestore';
 import html2canvas from 'html2canvas';
+import * as XLSX from 'xlsx';
 
 
 
@@ -134,6 +135,9 @@ function App() {
   const [addStatsTimer, setAddStatsTimer] = useState(0);
   const [addStatsNbAssos, setAddStatsNbAssos] = useState(1);
   const [addStatsMultiData, setAddStatsMultiData] = useState([]);
+  const [addStatsExcelFile, setAddStatsExcelFile] = useState(null);
+  const [addStatsExcelData, setAddStatsExcelData] = useState(null);
+  const [addStatsExcelLoading, setAddStatsExcelLoading] = useState(false);
   const [importMode, setImportMode] = useState(null); // 'image' ou 'manual'
   const [nbAssos, setNbAssos] = useState(1);
   const [multiAssosData, setMultiAssosData] = useState([]);
@@ -517,6 +521,126 @@ Règles:
       setAddStatsStep(4);
     }
     setAddStatsLoading(false);
+  };
+
+  // Fonction pour analyser un fichier Excel
+  const analyzeExcelFile = async (file) => {
+    setAddStatsExcelLoading(true);
+    setAddStatsError('');
+    
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data);
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+      
+      if (jsonData.length < 2) {
+        throw new Error('Le fichier Excel semble vide ou mal formaté');
+      }
+      
+      // Trouver les colonnes
+      const headers = jsonData[0].map(h => String(h || '').toLowerCase().trim());
+      
+      // Mapping des colonnes possibles
+      const findColumn = (keywords) => {
+        return headers.findIndex(h => keywords.some(k => h.includes(k)));
+      };
+      
+      const nomCol = findColumn(['nom', 'association', 'client', 'organisation']);
+      const secteurCol = findColumn(['secteur', 'catégorie', 'categorie', 'type']);
+      const collecte2025Col = findColumn(['collecte 2025', 'collecte2025', '2025 collecte', 'ca 2025', 'montant 2025']);
+      const collecte2024Col = findColumn(['collecte 2024', 'collecte2024', '2024 collecte', 'ca 2024', 'montant 2024']);
+      const collecte2023Col = findColumn(['collecte 2023', 'collecte2023', '2023 collecte', 'ca 2023', 'montant 2023']);
+      const collecte2022Col = findColumn(['collecte 2022', 'collecte2022', '2022 collecte', 'ca 2022', 'montant 2022']);
+      const collecte2021Col = findColumn(['collecte 2021', 'collecte2021', '2021 collecte', 'ca 2021', 'montant 2021']);
+      const collecte2020Col = findColumn(['collecte 2020', 'collecte2020', '2020 collecte', 'ca 2020', 'montant 2020']);
+      const dons2025Col = findColumn(['dons 2025', 'dons2025', '2025 dons', 'nb dons 2025', 'nombre dons 2025']);
+      const dons2024Col = findColumn(['dons 2024', 'dons2024', '2024 dons', 'nb dons 2024', 'nombre dons 2024']);
+      const dons2023Col = findColumn(['dons 2023', 'dons2023', '2023 dons', 'nb dons 2023', 'nombre dons 2023']);
+      const dons2022Col = findColumn(['dons 2022', 'dons2022', '2022 dons', 'nb dons 2022', 'nombre dons 2022']);
+      const dons2021Col = findColumn(['dons 2021', 'dons2021', '2021 dons', 'nb dons 2021', 'nombre dons 2021']);
+      const dons2020Col = findColumn(['dons 2020', 'dons2020', '2020 dons', 'nb dons 2020', 'nombre dons 2020']);
+      
+      if (nomCol === -1) {
+        throw new Error('Colonne "Nom" non trouvée. Vérifiez que votre Excel contient une colonne avec le nom des associations.');
+      }
+      
+      // Parser les données
+      const parseNumber = (val) => {
+        if (val === null || val === undefined || val === '') return '';
+        const num = String(val).replace(/[^\d]/g, '');
+        return num || '';
+      };
+      
+      const assosData = [];
+      const yearsWithData = new Set();
+      
+      for (let i = 1; i < jsonData.length; i++) {
+        const row = jsonData[i];
+        const nom = row[nomCol];
+        
+        if (!nom || String(nom).trim() === '') continue;
+        
+        const asso = {
+          id: i - 1,
+          nom: String(nom).trim(),
+          secteur: secteurCol !== -1 && row[secteurCol] ? String(row[secteurCol]).trim() : 'Social',
+          clientId: '',
+          isNewClient: false,
+          collecte2025: collecte2025Col !== -1 ? parseNumber(row[collecte2025Col]) : '',
+          collecte2024: collecte2024Col !== -1 ? parseNumber(row[collecte2024Col]) : '',
+          collecte2023: collecte2023Col !== -1 ? parseNumber(row[collecte2023Col]) : '',
+          collecte2022: collecte2022Col !== -1 ? parseNumber(row[collecte2022Col]) : '',
+          collecte2021: collecte2021Col !== -1 ? parseNumber(row[collecte2021Col]) : '',
+          collecte2020: collecte2020Col !== -1 ? parseNumber(row[collecte2020Col]) : '',
+          dons2025: dons2025Col !== -1 ? parseNumber(row[dons2025Col]) : '',
+          dons2024: dons2024Col !== -1 ? parseNumber(row[dons2024Col]) : '',
+          dons2023: dons2023Col !== -1 ? parseNumber(row[dons2023Col]) : '',
+          dons2022: dons2022Col !== -1 ? parseNumber(row[dons2022Col]) : '',
+          dons2021: dons2021Col !== -1 ? parseNumber(row[dons2021Col]) : '',
+          dons2020: dons2020Col !== -1 ? parseNumber(row[dons2020Col]) : '',
+        };
+        
+        // Détecter les années avec données
+        ['2020', '2021', '2022', '2023', '2024', '2025'].forEach(year => {
+          if (asso[`collecte${year}`]) yearsWithData.add(year);
+        });
+        
+        // Essayer de matcher avec clients existants
+        const matchedClient = firebaseAssociations.find(fa => 
+          fa.nom.toLowerCase().includes(asso.nom.toLowerCase()) || 
+          asso.nom.toLowerCase().includes(fa.nom.toLowerCase())
+        );
+        if (matchedClient) {
+          asso.clientId = matchedClient.id;
+          asso.nom = matchedClient.nom;
+          asso.secteur = matchedClient.secteur;
+        }
+        
+        assosData.push(asso);
+      }
+      
+      if (assosData.length === 0) {
+        throw new Error('Aucune donnée valide trouvée dans le fichier Excel');
+      }
+      
+      // Activer les années trouvées
+      const extraYears = Array.from(yearsWithData).filter(y => y !== addStatsPeriode);
+      setAddStatsExtraYears(extraYears);
+      
+      setAddStatsMultiData(assosData);
+      setAddStatsMode('excel');
+      setAddStatsStep(4);
+      
+      console.log(`✅ ${assosData.length} client(s) importé(s) depuis Excel - Années: ${Array.from(yearsWithData).sort().join(', ')}`);
+      
+    } catch (err) {
+      console.error('Erreur import Excel:', err);
+      setAddStatsError('Erreur: ' + err.message);
+    }
+    
+    setAddStatsExcelLoading(false);
   };
 
   const handleImageUpload = (e) => {
@@ -2365,6 +2489,45 @@ Règles:
                         Saisir manuellement
                       </button>
                     </div>
+
+                    {/* Option Excel */}
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(76,175,80,0.3)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>📊</div>
+                      <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Import Excel</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '16px' }}>Importez un fichier Excel avec vos données</p>
+                      
+                      <div style={{ background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left' }}>
+                        <p style={{ color: '#81c784', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Colonnes attendues :</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Nom (obligatoire)</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Secteur (optionnel)</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0' }}>• Collecte 2024, Dons 2024, Collecte 2025, etc.</p>
+                      </div>
+                      
+                      {!addStatsExcelFile ? (
+                        <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
+                          Choisir un fichier Excel
+                          <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              setAddStatsExcelFile(file);
+                              analyzeExcelFile(file);
+                            }
+                          }} style={{ display: 'none' }} />
+                        </label>
+                      ) : (
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexDirection: 'column', alignItems: 'center' }}>
+                          <p style={{ color: '#81c784', fontSize: '13px', marginBottom: '8px' }}>📄 {addStatsExcelFile.name}</p>
+                          <button onClick={() => { setAddStatsExcelFile(null); setAddStatsError(''); }} style={{ padding: '8px 16px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>Changer de fichier</button>
+                          {addStatsExcelLoading && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#81c784', fontSize: '13px' }}>
+                              <div style={{ width: '16px', height: '16px', border: '2px solid #81c784', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                              Analyse en cours...
+                            </div>
+                          )}
+                          {addStatsError && <p style={{ color: '#ff5252', fontSize: '12px', marginTop: '8px' }}>{addStatsError}</p>}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
@@ -2381,6 +2544,7 @@ Règles:
                     </span>
                     {addStatsExtraYears.length > 0 && <span style={{ background: 'rgba(76,175,80,0.2)', color: '#81c784', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>+ {addStatsExtraYears.join(', ')}</span>}
                     {addStatsMode === 'image' && addStatsMultiData.length > 0 && <span style={{ background: 'rgba(0,217,255,0.2)', color: '#00d9ff', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>📷 {addStatsMultiData.length} client{addStatsMultiData.length > 1 ? 's' : ''} extrait{addStatsMultiData.length > 1 ? 's' : ''}</span>}
+                    {addStatsMode === 'excel' && addStatsMultiData.length > 0 && <span style={{ background: 'rgba(76,175,80,0.2)', color: '#81c784', padding: '6px 12px', borderRadius: '12px', fontSize: '12px' }}>📊 {addStatsMultiData.length} client{addStatsMultiData.length > 1 ? 's' : ''} importé{addStatsMultiData.length > 1 ? 's' : ''}</span>}
                   </div>
 
                   {/* SI 0 CLIENTS - Afficher formulaire vide */}
