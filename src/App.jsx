@@ -2460,6 +2460,58 @@ Règles:
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
+                    {/* Option Excel */}
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(76,175,80,0.3)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>📊</div>
+                      <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Import Excel</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '16px' }}>Importez un fichier Excel et l'IA extrait les données</p>
+                      
+                      <div style={{ background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left' }}>
+                        <p style={{ color: '#81c784', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>🤖 L'IA détecte automatiquement :</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Les noms des associations</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Les montants et nombres de dons</p>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0' }}>• Les années (2020-2025)</p>
+                      </div>
+                      
+                      {!addStatsExcelFile ? (
+                        <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
+                          Choisir un fichier Excel
+                          <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              setAddStatsExcelFile(file);
+                              analyzeExcelFile(file);
+                            }
+                          }} style={{ display: 'none' }} />
+                        </label>
+                      ) : (
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexDirection: 'column', alignItems: 'center' }}>
+                          <p style={{ color: '#81c784', fontSize: '13px', marginBottom: '8px' }}>📄 {addStatsExcelFile.name}</p>
+                          <button onClick={() => { setAddStatsExcelFile(null); setAddStatsError(''); }} style={{ padding: '8px 16px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>Changer de fichier</button>
+                          {addStatsExcelLoading && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#81c784', fontSize: '13px' }}>
+                              <div style={{ width: '16px', height: '16px', border: '2px solid #81c784', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                              Analyse IA en cours...
+                            </div>
+                          )}
+                          {addStatsError && <p style={{ color: '#ff5252', fontSize: '12px', marginTop: '8px' }}>{addStatsError}</p>}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Option Manuelle */}
+                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'center' }}>
+                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</div>
+                      <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Saisie manuelle</h3>
+                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Entrez les données directement</p>
+                      <button 
+                        onClick={() => { setAddStatsMode('manual'); setAddStatsMultiData([{ nom: '', secteur: CATEGORIES[0], clientId: '' }]); setAddStatsStep(4); }}
+                        style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}
+                      >
+                        Saisir manuellement
+                      </button>
+                    </div>
+
                     {/* Option Image */}
                     <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(0,217,255,0.3)', textAlign: 'center' }}>
                       <div style={{ fontSize: '48px', marginBottom: '16px' }}>📷</div>
@@ -2506,58 +2558,6 @@ Règles:
                             {addStatsError && <p style={{ color: '#ff5252', fontSize: '12px', marginTop: '8px' }}>{addStatsError}</p>}
                           </div>
                         </>
-                      )}
-                    </div>
-
-                    {/* Option Manuelle */}
-                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'center' }}>
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</div>
-                      <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Saisie manuelle</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '20px' }}>Entrez les données directement</p>
-                      <button 
-                        onClick={() => { setAddStatsMode('manual'); setAddStatsMultiData([{ nom: '', secteur: CATEGORIES[0], clientId: '' }]); setAddStatsStep(4); }}
-                        style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', border: 'none', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}
-                      >
-                        Saisir manuellement
-                      </button>
-                    </div>
-
-                    {/* Option Excel */}
-                    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '32px', border: '2px dashed rgba(76,175,80,0.3)', textAlign: 'center' }}>
-                      <div style={{ fontSize: '48px', marginBottom: '16px' }}>📊</div>
-                      <h3 style={{ fontSize: '18px', marginBottom: '8px', color: '#fff' }}>Import Excel</h3>
-                      <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginBottom: '16px' }}>Importez un fichier Excel avec vos données</p>
-                      
-                      <div style={{ background: 'rgba(76,175,80,0.1)', border: '1px solid rgba(76,175,80,0.2)', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left' }}>
-                        <p style={{ color: '#81c784', fontSize: '11px', fontWeight: '600', margin: '0 0 6px' }}>📋 Colonnes attendues :</p>
-                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Nom (obligatoire)</p>
-                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0 0 4px' }}>• Secteur (optionnel)</p>
-                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', margin: '0' }}>• Collecte 2024, Dons 2024, Collecte 2025, etc.</p>
-                      </div>
-                      
-                      {!addStatsExcelFile ? (
-                        <label style={{ display: 'inline-block', padding: '12px 24px', background: 'linear-gradient(135deg, #4caf50, #66bb6a)', borderRadius: '10px', color: '#fff', fontWeight: '600', cursor: 'pointer' }}>
-                          Choisir un fichier Excel
-                          <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => {
-                            const file = e.target.files[0];
-                            if (file) {
-                              setAddStatsExcelFile(file);
-                              analyzeExcelFile(file);
-                            }
-                          }} style={{ display: 'none' }} />
-                        </label>
-                      ) : (
-                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexDirection: 'column', alignItems: 'center' }}>
-                          <p style={{ color: '#81c784', fontSize: '13px', marginBottom: '8px' }}>📄 {addStatsExcelFile.name}</p>
-                          <button onClick={() => { setAddStatsExcelFile(null); setAddStatsError(''); }} style={{ padding: '8px 16px', background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', color: '#fff', cursor: 'pointer', fontSize: '12px' }}>Changer de fichier</button>
-                          {addStatsExcelLoading && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#81c784', fontSize: '13px' }}>
-                              <div style={{ width: '16px', height: '16px', border: '2px solid #81c784', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
-                              Analyse en cours...
-                            </div>
-                          )}
-                          {addStatsError && <p style={{ color: '#ff5252', fontSize: '12px', marginTop: '8px' }}>{addStatsError}</p>}
-                        </div>
                       )}
                     </div>
                   </div>
